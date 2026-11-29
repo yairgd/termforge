@@ -1,5 +1,5 @@
 // windemo is the second demo: overlapping, movable windows in the Turbo Vision
-// style. The window arrangement is a termforge.Layout (demo.Desktop) hosted in
+// style. The window arrangement is a termforge.Layout (demo.DesktopLayout) hosted in
 // a tab, the same slot the split tree uses in cmd/demo.
 package main
 
@@ -13,7 +13,7 @@ import (
 
 type windemo struct {
 	*termforge.App
-	desktop *demo.Desktop
+	desktop *demo.DesktopLayout
 }
 
 func (w *windemo) HandleMouse(ev *tcell.EventMouse) {
@@ -36,7 +36,7 @@ func (w *windemo) handleKey(ev *tcell.EventKey) bool {
 func main() {
 	bar := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorSilver)
 
-	w := &windemo{App: termforge.NewApp(), desktop: demo.NewDesktop()}
+	w := &windemo{App: termforge.NewApp(), desktop: demo.NewDesktopLayout()}
 	defer w.Close()
 	w.App.Api = w
 

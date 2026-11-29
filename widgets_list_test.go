@@ -13,10 +13,10 @@ func (w *chromeWidget) Draw(c Canvas)           { w.drawn = c.Rect() }
 
 // The app chrome banding every host uses: a workspace filling what the cmdline
 // and the wildmenu row leave over, plus a floating window over both.
-func TestWidgetsListBuildsChromeBanding(t *testing.T) {
+func TestRowLayoutBuildsChromeBanding(t *testing.T) {
 	workspace, bar, cmd, float := &chromeWidget{}, &chromeWidget{}, &chromeWidget{}, &chromeWidget{}
 
-	var l WidgetsList
+	var l RowLayout
 	l.AddWidget(workspace)
 	l.AddRowWidget(bar, 1)
 	l.AddRowWidget(cmd, 1)
@@ -46,10 +46,10 @@ func TestWidgetsListBuildsChromeBanding(t *testing.T) {
 
 // A console shorter than the fixed rows must not hand anyone a negative or
 // off-canvas rect: the fill collapses first, then the rows are clamped.
-func TestWidgetsListClampsToShortCanvas(t *testing.T) {
+func TestRowLayoutClampsToShortCanvas(t *testing.T) {
 	workspace, bar, cmd := &chromeWidget{}, &chromeWidget{}, &chromeWidget{}
 
-	var l WidgetsList
+	var l RowLayout
 	l.AddWidget(workspace)
 	l.AddRowWidget(bar, 1)
 	l.AddRowWidget(cmd, 1)
@@ -66,8 +66,8 @@ func TestWidgetsListClampsToShortCanvas(t *testing.T) {
 	}
 }
 
-func TestWidgetsListRectOfUnregisteredWidgetIsEmpty(t *testing.T) {
-	var l WidgetsList
+func TestRowLayoutRectOfUnregisteredWidgetIsEmpty(t *testing.T) {
+	var l RowLayout
 	l.AddWidget(&chromeWidget{})
 	l.BuildLayout(Canvas{rect: NewRect(0, 0, 80, 24)})
 
@@ -76,10 +76,10 @@ func TestWidgetsListRectOfUnregisteredWidgetIsEmpty(t *testing.T) {
 	}
 }
 
-func TestWidgetsListDrawsIntoAssignedRect(t *testing.T) {
+func TestRowLayoutDrawsIntoAssignedRect(t *testing.T) {
 	workspace, cmd := &chromeWidget{}, &chromeWidget{}
 
-	var l WidgetsList
+	var l RowLayout
 	l.AddWidget(workspace)
 	l.AddRowWidget(cmd, 1)
 

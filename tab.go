@@ -58,7 +58,7 @@ func NewTabWidget(title string, content Layout) *TabWidget {
 
 // NewTabTwoHozSplitWins creates a tab with a horizontal split: top over bottom.
 func NewTabTwoHozSplitWins(title string, top NodeWidget, bottom NodeWidget) *TabWidget {
-	lay := NewWidgetTree(top)
+	lay := NewTileLayout(top)
 	lay.Split(Horizontal, bottom)
 	return NewTabWidget(title, lay)
 }
@@ -165,7 +165,7 @@ func (t *TabWidget) HandleEvent(ev tcell.Event) {
 }
 
 // Draw lays out and paints the active tab's layout using the full assigned
-// rect. Chrome banding (cmdline / wildmenu) is the App's WidgetsList job.
+// rect. Chrome banding (cmdline / wildmenu) is the App's RowLayout job.
 func (t *TabWidget) Draw(c Canvas) {
 	l := t.Layout()
 	if l == nil {

@@ -17,7 +17,7 @@ func (s *stubPane) Draw(c Canvas)              {}
 func TestReplaceFocusedWidget(t *testing.T) {
 	a := &stubPane{id: "a"}
 	b := &stubPane{id: "b"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 
 	if tree.FocusedWidget() != a {
 		t.Fatal("expected initial widget A")
@@ -40,7 +40,7 @@ func TestReplaceFocusedWidget(t *testing.T) {
 
 func TestReplaceFocusedWidgetNil(t *testing.T) {
 	a := &stubPane{id: "a"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	if tree.ReplaceFocusedWidget(nil) {
 		t.Fatal("nil widget should fail")
 	}
@@ -53,7 +53,7 @@ func TestTopLeftLeafAndFindLeaf(t *testing.T) {
 	code := &stubPane{id: "code"}
 	gdb := &stubPane{id: "gdb"}
 	out := &stubPane{id: "out"}
-	tree := NewWidgetTree(code)
+	tree := NewTileLayout(code)
 	tree.SetEqualAlways(true)
 	tree.Split(Vertical, out)
 	tree.FocusWidget(code)

@@ -27,8 +27,8 @@ type Panes struct {
 // The resulting tree is Horizontal(Vertical(main, Horizontal(table, side)), log),
 // which gives separator drag-resize something interesting to act on: dragging
 // the inner table/side bar must not move the outer main/log one.
-func BuildDefault(p Panes) *termforge.WidgetTree {
-	tree := termforge.NewWidgetTree(p.Main)
+func BuildDefault(p Panes) *termforge.TileLayout {
+	tree := termforge.NewTileLayout(p.Main)
 
 	// Split evenly first, then set ratios once the shape is final.
 	tree.SetEqualAlways(true)
@@ -73,8 +73,8 @@ type ColumnPanes struct {
 // produces, so the second tab is a genuinely different geometry rather than a
 // second copy of the first one: three separators meet the banner's, and
 // left/right focus movement crosses two of them.
-func BuildColumns(p ColumnPanes) *termforge.WidgetTree {
-	tree := termforge.NewWidgetTree(p.Top)
+func BuildColumns(p ColumnPanes) *termforge.TileLayout {
+	tree := termforge.NewTileLayout(p.Top)
 
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Horizontal, p.Left)

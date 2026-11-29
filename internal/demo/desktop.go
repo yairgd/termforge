@@ -8,11 +8,11 @@ import (
 	"github.com/yairgd/termforge"
 )
 
-// Desktop is a Turbo Vision-style Layout: overlapping, movable windows over a
-// backdrop. It is the third arrangement next to WidgetTree (tiling) and
-// WidgetsList (stacked rows): the same BuildLayout/Draw/HandleEvent contract,
+// DesktopLayout is a Turbo Vision-style Layout: overlapping, movable windows over a
+// backdrop. It is the third arrangement next to TileLayout (tiling) and
+// RowLayout (stacked rows): the same BuildLayout/Draw/HandleEvent contract,
 // but window rects are stored state and the z-order is the slice order.
-type Desktop struct {
+type DesktopLayout struct {
 	bg   termforge.Widget
 	wins []*Window // bottom to top; the last one is focused
 	area termforge.Rect
@@ -26,7 +26,7 @@ type Desktop struct {
 
 const doubleClick = 400 * time.Millisecond
 
-var _ termforge.Layout = (*Desktop)(nil)
+var _ termforge.Layout = (*DesktopLayout)(nil)
 
 // Window is one framed rectangle on the desktop.
 type Window struct {
@@ -64,22 +64,22 @@ var (
 	frameInactive = tcell.StyleDefault.Foreground(tcell.ColorGray)
 )
 
-// NewDesktop builds an empty desktop painted over a ░ backdrop.
-func NewDesktop() *Desktop {
-	return &Desktop{bg: Backdrop{}, now: time.Now}
+// NewDesktopLayout builds an empty desktop painted over a ░ backdrop.
+func NewDesktopLayout() *DesktopLayout {
+	return &DesktopLayout{bg: Backdrop{}, now: time.Now}
 }
 
 // Add puts a window on top and focuses it.
-func (d *Desktop) Add(w *Window) {
+func (d *DesktopLayout) Add(w *Window) {
 	d.wins = append(d.wins, w)
 	d.clamp(w)
 }
 
 // Windows returns the windows bottom to top.
-func (d *Desktop) Windows() []*Window { return d.wins }
+func (d *DesktopLayout) Windows() []*Window { return d.wins }
 
 // Top is the focused window, or nil on an empty desktop.
-func (d *Desktop) Top() *Window {
+func (d *DesktopLayout) Top() *Window {
 	if len(d.wins) == 0 {
 		return nil
 	}
@@ -88,7 +88,7 @@ func (d *Desktop) Top() *Window {
 
 // BuildLayout is the window manager: it decides where every window may be.
 // Rects are kept as state, so all it does on resize is pull them back inside.
-func (d *Desktop) BuildLayout(c termforge.Canvas) {
+func (d *DesktopLayout) BuildLayout(c termforge.Canvas) {
 	d.area = c.Rect()
 	for _, w := range d.wins {
 		if w.zoomed {
@@ -101,7 +101,7 @@ func (d *Desktop) BuildLayout(c termforge.Canvas) {
 
 // Draw is the compositor: backdrop first, then windows bottom to top, so paint
 // order is the stacking order.
-func (d *Desktop) Draw(c termforge.Canvas) {
+func (d *DesktopLayout) Draw(c termforge.Canvas) {
 	d.bg.Draw(c)
 	for i, w := range d.wins {
 		active := i == len(d.wins)-1
@@ -143,9 +143,9 @@ func drawWindowFrame(c termforge.Canvas, title string, active bool) {
 	c.SetContent(w-1, ht-1, '◢', style)
 }
 
-// HandleEvent routes input; unlike WidgetsList it never broadcasts. Keys go to
+// HandleEvent routes input; unlike RowLayout it never broadcasts. Keys go to
 // the focused window, the mouse to the window under the pointer.
-func (d *Desktop) HandleEvent(ev tcell.Event) {
+func (d *DesktopLayout) HandleEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventKey:
 		if e.Key() == tcell.KeyF6 {
@@ -160,7 +160,7 @@ func (d *Desktop) HandleEvent(ev tcell.Event) {
 	}
 }
 
-func (d *Desktop) mouse(e *tcell.EventMouse) {
+func (d *DesktopLayout) mouse(e *tcell.EventMouse) {
 	x, y := e.Position()
 	btn := e.Buttons()
 	switch {
@@ -182,7 +182,7 @@ func (d *Desktop) mouse(e *tcell.EventMouse) {
 	}
 }
 
-func (d *Desktop) press(e *tcell.EventMouse, x, y int) {
+func (d *DesktopLayout) press(e *tcell.EventMouse, x, y int) {
 	w := d.hit(x, y)
 	if w == nil {
 		return // click on the backdrop
@@ -206,7 +206,7 @@ func (d *Desktop) press(e *tcell.EventMouse, x, y int) {
 	}
 }
 
-func (d *Desktop) motion(e *tcell.EventMouse, x, y int) {
+func (d *DesktopLayout) motion(e *tcell.EventMouse, x, y int) {
 	w := d.drag.win
 	switch d.drag.kind {
 	case dragMove:
@@ -225,7 +225,7 @@ func (d *Desktop) motion(e *tcell.EventMouse, x, y int) {
 
 // doubleClicked records a title press and reports whether it is the second
 // one on w within doubleClick.
-func (d *Desktop) doubleClicked(w *Window) bool {
+func (d *DesktopLayout) doubleClicked(w *Window) bool {
 	t := d.now()
 	double := d.lastTitle == w && t.Sub(d.lastTitleAt) < doubleClick
 	d.lastTitle, d.lastTitleAt = w, t
@@ -236,7 +236,7 @@ func (d *Desktop) doubleClicked(w *Window) bool {
 }
 
 // toggleZoom fills the desktop area with w, or puts it back.
-func (d *Desktop) toggleZoom(w *Window) {
+func (d *DesktopLayout) toggleZoom(w *Window) {
 	if w.zoomed {
 		w.Rect, w.zoomed = w.restore, false
 		d.clamp(w)
@@ -247,7 +247,7 @@ func (d *Desktop) toggleZoom(w *Window) {
 }
 
 // hit returns the topmost window containing the point.
-func (d *Desktop) hit(x, y int) *Window {
+func (d *DesktopLayout) hit(x, y int) *Window {
 	for i := len(d.wins) - 1; i >= 0; i-- {
 		if d.wins[i].Rect.Contains(x, y) {
 			return d.wins[i]
@@ -257,7 +257,7 @@ func (d *Desktop) hit(x, y int) *Window {
 }
 
 // raise moves w to the top of the z-order.
-func (d *Desktop) raise(w *Window) {
+func (d *DesktopLayout) raise(w *Window) {
 	for i, o := range d.wins {
 		if o == w {
 			d.wins = append(append(d.wins[:i:i], d.wins[i+1:]...), w)
@@ -266,7 +266,7 @@ func (d *Desktop) raise(w *Window) {
 	}
 }
 
-func (d *Desktop) remove(w *Window) {
+func (d *DesktopLayout) remove(w *Window) {
 	for i, o := range d.wins {
 		if o == w {
 			d.wins = append(d.wins[:i:i], d.wins[i+1:]...)
@@ -276,7 +276,7 @@ func (d *Desktop) remove(w *Window) {
 }
 
 // cycle sends the top window to the bottom, so the next one comes forward.
-func (d *Desktop) cycle() {
+func (d *DesktopLayout) cycle() {
 	if len(d.wins) > 1 {
 		t := d.wins[len(d.wins)-1]
 		d.wins = append([]*Window{t}, d.wins[:len(d.wins)-1]...)
@@ -284,7 +284,7 @@ func (d *Desktop) cycle() {
 }
 
 // clamp keeps w inside the desktop area at no less than the minimum size.
-func (d *Desktop) clamp(w *Window) {
+func (d *DesktopLayout) clamp(w *Window) {
 	a := d.area
 	if a.W() == 0 || a.H() == 0 {
 		return // no BuildLayout yet

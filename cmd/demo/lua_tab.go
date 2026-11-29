@@ -38,7 +38,7 @@ func (a *DemoApp) addLuaTab() error {
 	a.addBuiltin("matrix", matrix, tabLua)
 	a.addBuiltin("lua", pane, tabLua)
 
-	tree := termforge.NewWidgetTree(matrix)
+	tree := termforge.NewTileLayout(matrix)
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Horizontal, pane)
 	tree.SetEqualAlways(false)

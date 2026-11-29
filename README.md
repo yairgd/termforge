@@ -88,7 +88,7 @@ Full documentation: <https://yairgd.github.io/termforge/>
 ## Package layout
 
 ```text
-github.com/yairgd/termforge            engine: App, Widget, WidgetTree, Canvas, Grid, widgets
+github.com/yairgd/termforge            engine: App, Widget, TileLayout, Canvas, Grid, widgets
                         /platform      base layer: AppState, Buffer, EventBus, Logger, keys, theme
                         /commands      command tree, parser, DSL, key bindings
                         /collections   Trie

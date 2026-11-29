@@ -20,22 +20,22 @@ func (p *keyProbe) HandleEvent(ev tcell.Event) {
 }
 func (p *keyProbe) Draw(c termforge.Canvas) { c.Fill('.', tcell.StyleDefault) }
 
-func mouse(d *Desktop, x, y int, b tcell.ButtonMask) {
+func mouse(d *DesktopLayout, x, y int, b tcell.ButtonMask) {
 	d.HandleEvent(tcell.NewEventMouse(x, y, b, 0))
 }
 
 // testDesktop is two overlapping windows on a 60x20 area; "b" is on top.
-func testDesktop() (*Desktop, *keyProbe, *keyProbe, termforge.Canvas, *termforge.Grid) {
+func testDesktop() (*DesktopLayout, *keyProbe, *keyProbe, termforge.Canvas, *termforge.Grid) {
 	g, c := newTestCanvas(60, 20)
 	a, b := &keyProbe{}, &keyProbe{}
-	d := NewDesktop()
+	d := NewDesktopLayout()
 	d.BuildLayout(c)
 	d.Add(&Window{Title: "a", Rect: termforge.NewRect(2, 2, 20, 8), Content: a})
 	d.Add(&Window{Title: "b", Rect: termforge.NewRect(10, 5, 20, 8), Content: b})
 	return d, a, b, c, g
 }
 
-func TestDesktopTopWindowPaintsOverLower(t *testing.T) {
+func TestDesktopLayoutTopWindowPaintsOverLower(t *testing.T) {
 	d, _, _, c, g := testDesktop()
 	d.Draw(c)
 	// (12,6) is inside both windows; the top one has the double frame corner at (10,5).
@@ -54,7 +54,7 @@ func TestDesktopTopWindowPaintsOverLower(t *testing.T) {
 	}
 }
 
-func TestDesktopClickRaisesLowerWindow(t *testing.T) {
+func TestDesktopLayoutClickRaisesLowerWindow(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	d.Draw(c)
 	mouse(d, 4, 3, tcell.ButtonPrimary) // inside "a" only
@@ -64,7 +64,7 @@ func TestDesktopClickRaisesLowerWindow(t *testing.T) {
 	}
 }
 
-func TestDesktopDragTitleMovesAndClamps(t *testing.T) {
+func TestDesktopLayoutDragTitleMovesAndClamps(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	d.Draw(c)
 	mouse(d, 15, 5, tcell.ButtonPrimary) // title row of "b", grab offset 5
@@ -79,7 +79,7 @@ func TestDesktopDragTitleMovesAndClamps(t *testing.T) {
 	}
 }
 
-func TestDesktopResizeCorner(t *testing.T) {
+func TestDesktopLayoutResizeCorner(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	d.Draw(c)
 	mouse(d, 29, 12, tcell.ButtonPrimary) // ◢ of "b"
@@ -90,7 +90,7 @@ func TestDesktopResizeCorner(t *testing.T) {
 	}
 }
 
-func TestDesktopCloseBox(t *testing.T) {
+func TestDesktopLayoutCloseBox(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	d.Draw(c)
 	mouse(d, 12, 5, tcell.ButtonPrimary) // [x] of "b"
@@ -100,7 +100,7 @@ func TestDesktopCloseBox(t *testing.T) {
 	}
 }
 
-func TestDesktopKeysReachOnlyTopWindow(t *testing.T) {
+func TestDesktopLayoutKeysReachOnlyTopWindow(t *testing.T) {
 	d, a, b, c, _ := testDesktop()
 	d.Draw(c)
 	d.HandleEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
@@ -114,7 +114,7 @@ func TestDesktopKeysReachOnlyTopWindow(t *testing.T) {
 	}
 }
 
-func TestDesktopResizeKeepsWindowsInside(t *testing.T) {
+func TestDesktopLayoutResizeKeepsWindowsInside(t *testing.T) {
 	d, _, _, _, _ := testDesktop()
 	_, small := newTestCanvas(30, 10)
 	d.BuildLayout(small)
@@ -125,7 +125,7 @@ func TestDesktopResizeKeepsWindowsInside(t *testing.T) {
 	}
 }
 
-func TestDesktopDoubleClickTitleZoomsAndRestores(t *testing.T) {
+func TestDesktopLayoutDoubleClickTitleZoomsAndRestores(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	now := time.Unix(100, 0)
 	d.now = func() time.Time { return now }
@@ -159,7 +159,7 @@ func TestDesktopDoubleClickTitleZoomsAndRestores(t *testing.T) {
 	}
 }
 
-func TestDesktopSlowSecondClickDoesNotZoom(t *testing.T) {
+func TestDesktopLayoutSlowSecondClickDoesNotZoom(t *testing.T) {
 	d, _, _, c, _ := testDesktop()
 	now := time.Unix(100, 0)
 	d.now = func() time.Time { return now }

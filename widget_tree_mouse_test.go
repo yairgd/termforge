@@ -20,13 +20,13 @@ func (s *terminalMouseStub) HandleEvent(ev tcell.Event) {
 func (s *terminalMouseStub) Draw(c Canvas) { s.term.Paint(c, true) }
 
 // Release over a sibling pane must still finish selection on the focused terminal.
-func TestWidgetTreeMouseReleaseOnFocusedTerminal(t *testing.T) {
+func TestTileLayoutMouseReleaseOnFocusedTerminal(t *testing.T) {
 	left := &terminalMouseStub{
 		BaseWidget: BaseWidget{PaneName: "GDB"},
 		term:       NewCompositeTerminal(20, 5, 100),
 	}
 	right := &stubPane{id: "code"}
-	tree := NewWidgetTree(left)
+	tree := NewTileLayout(left)
 	tree.Split(Vertical, right)
 	tree.BuildLayout(NewCanvas(NewGrid(40, 6)).WithRect(NewRect(0, 0, 40, 6)))
 

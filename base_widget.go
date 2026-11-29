@@ -27,7 +27,7 @@ func NewBaseWidget(ctx platform.AppContext) BaseWidget {
 	}
 }
 
-// SetFocused is called by WidgetTree before Draw.
+// SetFocused is called by TileLayout before Draw.
 func (b *BaseWidget) SetFocused(focused bool) {
 	b.focused = focused
 }

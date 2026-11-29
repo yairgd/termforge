@@ -11,7 +11,7 @@ a real xterm emulator pane for child processes — so the application only has t
 its own models, widgets, and commands.
 
 The framework is deliberately opinionated about *structure* and silent about *domain*:
-`App` owns the frame loop, `WidgetTree` owns geometry and focus, `CommandRegistry` owns
+`App` owns the frame loop, `TileLayout` owns geometry and focus, `CommandRegistry` owns
 the command tree, and the application owns everything else through the `AppApi`
 interface.
 
@@ -36,7 +36,7 @@ A runnable example application lives in [`cmd/demo`](https://github.com/yairgd/t
 
 | Import | Contents |
 |--------|----------|
-| `github.com/yairgd/termforge` | The engine: `App`, `Widget`, `WidgetTree`, `Canvas`, `Grid`, `Viewport`, `TableWidget`, `CompositeTerminal`, `CmdWidget`, `TabWidget` |
+| `github.com/yairgd/termforge` | The engine: `App`, `Widget`, `TileLayout`, `Canvas`, `Grid`, `Viewport`, `TableWidget`, `CompositeTerminal`, `CmdWidget`, `TabWidget` |
 | `github.com/yairgd/termforge/platform` | Base layer with no framework dependencies: `AppState`, `Buffer`, `EventBus`, `Logger`, key parsing, theme colors |
 | `github.com/yairgd/termforge/commands` | `CommandNode`, `CommandRegistry`, `CommandParser`, the builder DSL, `KeyBindingRegistry` |
 | `github.com/yairgd/termforge/collections` | `Trie`, used for both command names and key sequences |

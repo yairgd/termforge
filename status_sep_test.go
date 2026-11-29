@@ -4,7 +4,7 @@ import "testing"
 
 func TestStatusClickOnLabelBounds(t *testing.T) {
 	code := &stubPane{BaseWidget: BaseWidget{PaneName: "/tmp/foo.c"}, id: "code"}
-	tree := NewWidgetTree(code)
+	tree := NewTileLayout(code)
 	leaf := tree.FocusedLeaf()
 	tree.geom = map[*Node]layoutGeom{
 		leaf: {canvas: Canvas{rect: NewRect(0, 0, 80, 10)}},

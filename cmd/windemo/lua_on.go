@@ -25,7 +25,7 @@ func (w *windemo) addLuaWindows() error {
 
 	// Two tiles in a split tree: matrix on top, console in the bottom third.
 	matrix := demo.NewMatrixWidget("matrix", m)
-	tree := termforge.NewWidgetTree(matrix)
+	tree := termforge.NewTileLayout(matrix)
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Horizontal, pane)
 	tree.SetEqualAlways(false)

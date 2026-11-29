@@ -22,7 +22,7 @@ type NodeWidget interface {
 }
 
 // Node is structural tree state only. Per-frame paint/hit geometry lives in
-// WidgetTree.geom; tree algorithms live in layout_tree.go.
+// TileLayout.geom; tree algorithms live in layout_tree.go.
 type Node struct {
 	Type NodeType // Defines whether this is a Leaf or Split node
 

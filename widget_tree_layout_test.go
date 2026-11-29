@@ -7,7 +7,7 @@ import (
 )
 
 func TestBuildLayoutPreservesRatioOnDegenerateCanvas(t *testing.T) {
-	tree := NewWidgetTree(NewStubWidget("a"))
+	tree := NewTileLayout(NewStubWidget("a"))
 	tree.Split(Horizontal, NewStubWidget("b"))
 	tree.root.Ratio = 0.5
 
@@ -34,7 +34,7 @@ func TestBuildLayoutPreservesRatioOnDegenerateCanvas(t *testing.T) {
 // user selected. Geometry must be a pure function of the ratios and the canvas.
 func TestBuildLayoutResizeIsReversible(t *testing.T) {
 	// Shape of layout.BuildDefault: Code|Output split, each side split further.
-	tree := NewWidgetTree(NewStubWidget("code"))
+	tree := NewTileLayout(NewStubWidget("code"))
 	tree.Split(Vertical, NewStubWidget("output"))
 	tree.FocusWidget(tree.Root().First.Widget)
 	tree.Split(Horizontal, NewStubWidget("gdb"))
@@ -88,7 +88,7 @@ func TestBuildLayoutResizeIsReversible(t *testing.T) {
 // snapshot: resizing the console must scale them, never restore the ratios the
 // named layout was built with.
 func TestResizeKeepsDraggedProportions(t *testing.T) {
-	tree := NewWidgetTree(NewStubWidget("left"))
+	tree := NewTileLayout(NewStubWidget("left"))
 	tree.Split(Vertical, NewStubWidget("right"))
 	tree.SetEqualAlways(false)
 	tree.Root().Ratio = 0.5
@@ -142,7 +142,7 @@ func TestDrawSkipsPanesWithoutGeometry(t *testing.T) {
 	}
 
 	// Shape of layout.BuildDefault.
-	tree := NewWidgetTree(panes["code"])
+	tree := NewTileLayout(panes["code"])
 	tree.SetEqualAlways(true)
 	tree.Split(Vertical, panes["output"])
 	tree.FocusWidget(panes["code"])

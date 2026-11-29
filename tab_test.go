@@ -11,8 +11,8 @@ import (
 // is the shape a host gets from building a second tab at startup.
 func twoTabs() (*TabWidget, *recordingWidget, *recordingWidget) {
 	first, second := &recordingWidget{}, &recordingWidget{}
-	tabs := NewTabWidget("panes", NewWidgetTree(first))
-	tabs.AddTab("columns", NewWidgetTree(second))
+	tabs := NewTabWidget("panes", NewTileLayout(first))
+	tabs.AddTab("columns", NewTileLayout(second))
 	return tabs, first, second
 }
 

@@ -7,7 +7,7 @@ import (
 func TestLeafMarkSetAndGet(t *testing.T) {
 	a := &stubPane{id: "a"}
 	b := &stubPane{id: "b"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	tree.Split(Horizontal, b)
 	leafA := tree.FindLeaf(func(w Widget) bool {
 		s, ok := w.(*stubPane)
@@ -33,7 +33,7 @@ func TestLeafMarkSetAndGet(t *testing.T) {
 func TestLeafMarkClearsStale(t *testing.T) {
 	a := &stubPane{id: "a"}
 	b := &stubPane{id: "b"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	tree.Split(Horizontal, b)
 	leafB := tree.FindLeaf(func(w Widget) bool {
 		s, ok := w.(*stubPane)
@@ -49,7 +49,7 @@ func TestLeafMarkClearsStale(t *testing.T) {
 
 func TestLeafMarkNilClears(t *testing.T) {
 	a := &stubPane{id: "a"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	leaf := tree.FindLeaf(func(w Widget) bool { return w == a })
 	tree.SetLeafMark("code", leaf)
 	tree.SetLeafMark("code", nil)
@@ -62,7 +62,7 @@ func TestOnlyFocusKeepsFocusedLeaf(t *testing.T) {
 	a := &stubPane{id: "a"}
 	b := &stubPane{id: "b"}
 	c := &stubPane{id: "c"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	tree.Split(Horizontal, b)
 	tree.FocusWidget(b)
 	tree.Split(Vertical, c) // focus stays on b's side; c is new leaf

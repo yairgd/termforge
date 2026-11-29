@@ -69,10 +69,10 @@ func TestCanvasChildInheritsClipAndPans(t *testing.T) {
 
 // Pane status lines sit on the row below the pane (StatusLineRow); the tree
 // paints them through WithStatusRow so the pane clip does not drop them.
-func TestWidgetTreeDrawsStatusLineBelowPane(t *testing.T) {
+func TestTileLayoutDrawsStatusLineBelowPane(t *testing.T) {
 	g := NewGrid(30, 10)
 	root := NewCanvas(g).WithRect(NewRect(0, 0, 30, 9))
-	tree := NewWidgetTree(&statusPane{})
+	tree := NewTileLayout(&statusPane{})
 	tree.BuildLayout(root)
 	tree.Draw(root)
 	if got := cellRune(g, 2, 9); got != 'S' {

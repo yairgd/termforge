@@ -37,11 +37,11 @@ type paneRef struct {
 // narrows the Layout interface to the concrete tiling type. It is nil if a tab
 // ever hosts a Layout that is not a tree, which is the signal that pane and
 // split operations do not apply.
-func (a *DemoApp) Layout() *termforge.WidgetTree {
+func (a *DemoApp) Layout() *termforge.TileLayout {
 	if a == nil || a.tab == nil {
 		return nil
 	}
-	tree, _ := a.tab.Layout().(*termforge.WidgetTree)
+	tree, _ := a.tab.Layout().(*termforge.TileLayout)
 	return tree
 }
 

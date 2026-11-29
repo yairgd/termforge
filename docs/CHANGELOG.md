@@ -11,6 +11,10 @@ Release history for termforge. Each version is a Go module release, resolvable w
 
 ## Unreleased
 
+### Layout types renamed (breaking)
+
+The three `Layout` implementations now share one naming scheme: `WidgetTree` → `TileLayout` (`NewWidgetTree` → `NewTileLayout`), `WidgetsList` → `RowLayout`, and the demo's `Desktop` → `DesktopLayout`. Behavior is unchanged; update the identifiers.
+
 ### Overlapping-windows demo
 
 `cmd/windemo` (`task run:windemo`) is a Turbo Vision-style desktop: overlapping windows over a backdrop, with raise, drag, resize and close. It is a third `Layout` next to `WidgetTree` and `WidgetsList`, built in `internal/demo` with no library change. See [Window Management](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager).

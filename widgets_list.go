@@ -2,8 +2,8 @@ package termforge
 
 import "github.com/gdamore/tcell/v2"
 
-// WidgetsList is the flat Layout an App uses for its chrome, the counterpart of
-// WidgetTree one level up: full-width rows stacked top to bottom, plus floating
+// RowLayout is the flat Layout an App uses for its chrome, the counterpart of
+// TileLayout one level up: full-width rows stacked top to bottom, plus floating
 // widgets that get their rect from a callback.
 //
 // Geometry comes from how a widget was registered, so an app declares its
@@ -16,11 +16,11 @@ import "github.com/gdamore/tcell/v2"
 //
 // Widgets are drawn in registration order, so a floating widget registered last
 // paints over the rows.
-type WidgetsList struct {
+type RowLayout struct {
 	widgets []widgetNode
 }
 
-var _ Layout = (*WidgetsList)(nil)
+var _ Layout = (*RowLayout)(nil)
 
 // widgetNode is one entry: the widget, how it is placed, and the rect the last
 // BuildLayout gave it.
@@ -33,12 +33,12 @@ type widgetNode struct {
 
 // AddWidget appends a widget that fills the rows the fixed-height ones leave
 // over. With several of them the free rows are split evenly.
-func (l *WidgetsList) AddWidget(w Widget) {
+func (l *RowLayout) AddWidget(w Widget) {
 	l.widgets = append(l.widgets, widgetNode{widget: w})
 }
 
 // AddRowWidget appends a full-width band of exactly rows rows (cmdline, wildmenu).
-func (l *WidgetsList) AddRowWidget(w Widget, rows int) {
+func (l *RowLayout) AddRowWidget(w Widget, rows int) {
 	if rows < 1 {
 		rows = 1
 	}
@@ -47,12 +47,12 @@ func (l *WidgetsList) AddRowWidget(w Widget, rows int) {
 
 // AddFloatingWidget appends a widget placed by rect on every layout pass, over
 // the row stack and outside it (help window, popups). A zero Rect hides it.
-func (l *WidgetsList) AddFloatingWidget(w Widget, rect func(Canvas) Rect) {
+func (l *RowLayout) AddFloatingWidget(w Widget, rect func(Canvas) Rect) {
 	l.widgets = append(l.widgets, widgetNode{widget: w, rectFn: rect})
 }
 
 // BuildLayout assigns every widget its rect for this canvas.
-func (l *WidgetsList) BuildLayout(c Canvas) {
+func (l *RowLayout) BuildLayout(c Canvas) {
 	fixed, fills := 0, 0
 	for _, n := range l.widgets {
 		switch {
@@ -93,13 +93,13 @@ func (l *WidgetsList) BuildLayout(c Canvas) {
 	}
 }
 
-func (l *WidgetsList) Draw(c Canvas) {
+func (l *RowLayout) Draw(c Canvas) {
 	for _, n := range l.widgets {
 		n.widget.Draw(c.WithRect(n.rect))
 	}
 }
 
-func (l *WidgetsList) HandleEvent(ev tcell.Event) {
+func (l *RowLayout) HandleEvent(ev tcell.Event) {
 	for _, n := range l.widgets {
 		n.widget.HandleEvent(ev)
 	}
@@ -107,7 +107,7 @@ func (l *WidgetsList) HandleEvent(ev tcell.Event) {
 
 // Rect returns the rect the last BuildLayout gave w, or the zero Rect when w is
 // not registered. A zero Rect contains no point, so hit tests fail closed.
-func (l *WidgetsList) Rect(w Widget) Rect {
+func (l *RowLayout) Rect(w Widget) Rect {
 	for _, n := range l.widgets {
 		if n.widget == w {
 			return n.rect
@@ -117,7 +117,7 @@ func (l *WidgetsList) Rect(w Widget) Rect {
 }
 
 // ForEach calls fn for every registered widget in registration order.
-func (l *WidgetsList) ForEach(fn func(w Widget)) {
+func (l *RowLayout) ForEach(fn func(w Widget)) {
 	for _, n := range l.widgets {
 		fn(n.widget)
 	}

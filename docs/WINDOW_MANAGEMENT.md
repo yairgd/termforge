@@ -69,7 +69,7 @@ graph TB
 
 *Source: [`diagrams/top_level_ui.mermaid`](diagrams/top_level_ui.mermaid)*
 
-**Design decision:** the command line is a **pinned leaf** at the bottom of the tree (`WidgetTree.PinBottom(cmdWidget, 1)`), not a chrome band:
+**Design decision:** the command line is a **pinned leaf** at the bottom of the tree (`TileLayout.PinBottom(cmdWidget, 1)`), not a chrome band:
 
 - The line above it is that split's own separator, so no layout draws a border outside its own rect.
 - It is still a stable anchor: `FixedSecond` holds it to exactly one row at the bottom edge, whatever the pane ratios do, and `CollectLeaves` hides it so focus movement, `:close`, `:only` and separator drags behave as if it were not in the tree.
@@ -77,7 +77,7 @@ graph TB
 
 **Note:** the command line is global, but it lives in a per-tab layout, so every tree has to be given it (`PinBottom` at setup, again after a `:layout` remount, and once per tab). Sharing one `CmdWidget` across tabs works because only the active tab is laid out and painted, so the widget is drawn once per frame wherever the user is. If that ever stops holding, the alternative is an App-level root compositor owning a fixed-height bottom region for every tab at once.
 
-**App chrome** is a `WidgetsList` — the flat `Layout` at App level, the counterpart of `WidgetTree` inside the workspace. Apps declare the placement once at setup time and never compute rects on resize:
+**App chrome** is a `RowLayout` — the flat `Layout` at App level, the counterpart of `TileLayout` inside the workspace. Apps declare the placement once at setup time and never compute rects on resize:
 
 ```go
 a.AddRowWidget(a.tabBar, 1)                          // TabBarWidget: fixed row, top of the screen
@@ -88,9 +88,9 @@ a.AddFloatingWidget(a.completionPopup, popupRect)    // rect recomputed per fram
 a.AddFloatingWidget(a.help, helpRect)
 ```
 
-`WidgetsList.BuildLayout` stacks any rows top to bottom in registration order and gives the fill widget everything left over; floating widgets are placed by their callback and contribute nothing to the row math. `TabWidget.Draw` uses its full assigned rect, so with a tab bar on row `0` the workspace spans rows `1..H-1`, with the cmdline on `H-1` and its separator on `H-2`. `App.Draw` paints in registration order, so anything floating registered after the tab covers it.
+`RowLayout.BuildLayout` stacks any rows top to bottom in registration order and gives the fill widget everything left over; floating widgets are placed by their callback and contribute nothing to the row math. `TabWidget.Draw` uses its full assigned rect, so with a tab bar on row `0` the workspace spans rows `1..H-1`, with the cmdline on `H-1` and its separator on `H-2`. `App.Draw` paints in registration order, so anything floating registered after the tab covers it.
 
-Geometry is rebuilt on every frame and on every `UpdateCanvas`, so a resize needs no application hook at all — `AppApi` has none. `App.WidgetRect(w)` returns the rect a widget was given, for mouse routing; the cmdline is the exception, since it lives in the tree — use `WidgetTree.PinnedBottomRect()`.
+Geometry is rebuilt on every frame and on every `UpdateCanvas`, so a resize needs no application hook at all — `AppApi` has none. `App.WidgetRect(w)` returns the rect a widget was given, for mouse routing; the cmdline is the exception, since it lives in the tree — use `TileLayout.PinnedBottomRect()`.
 
 ### Extending chrome (no popup layer)
 
@@ -105,7 +105,7 @@ Three placements, and the choice is about lifetime, not looks:
 For an overlay:
 
 1. Register it with `AddFloatingWidget`, last, so it paints over the workspace.
-2. Gate on your own visibility flag in **both** `Draw` and `HandleEvent` — `WidgetsList.HandleEvent` broadcasts to every registered widget.
+2. Gate on your own visibility flag in **both** `Draw` and `HandleEvent` — `RowLayout.HandleEvent` broadcasts to every registered widget.
 3. Own keys with a `platform.Mode` (like `ModeCompletion`), not with tree position.
 4. Paint the frame with `SetContent`, never `DrawHorizontalLocal` / `DrawVerticalLocal`: those run border composition and would fuse the window frame into the pane separators underneath.
 
@@ -135,7 +135,7 @@ Application (composition root)
 └── Workspace                →  TabWidget (geometry + focus)
 ```
 
-Each pane is a **leaf widget** in the split tree. The Workspace band does not draw content itself — it delegates geometry to `WidgetTree.BuildLayout`. Models exist whether or not a widget is currently displaying them.
+Each pane is a **leaf widget** in the split tree. The Workspace band does not draw content itself — it delegates geometry to `TileLayout.BuildLayout`. Models exist whether or not a widget is currently displaying them.
 
 ---
 
@@ -297,7 +297,7 @@ Layout algorithm (`widget_tree.go`):
 ## Splitting at runtime
 
 ```go
-tree := NewWidgetTree(initialWidget)
+tree := NewTileLayout(initialWidget)
 tree.Split(Vertical, newWidget)  // splits focused pane
 ```
 
@@ -312,7 +312,7 @@ What happens:
 
 `NewTabTwoHozSplitWins` builds a tree with an initial horizontal split of two widgets. Applications define **named layouts** — builder functions that assemble a whole tree — and apply them with a command such as `:layout <name>`:
 
-A builder returns a `*WidgetTree`; the application mounts it with `TabWidget.SetLayout` and then re-applies any startup wiring (status clipboard, resize hook, `equalalways`, leaf marks) that a freshly built tree does not carry.
+A builder returns a `*TileLayout`; the application mounts it with `TabWidget.SetLayout` and then re-applies any startup wiring (status clipboard, resize hook, `equalalways`, leaf marks) that a freshly built tree does not carry.
 
 Register layout names through `AppState.RegisterLayout` so completion and `:layout` validation see them. Per-layout key policy is application state, not something `Tab` tracks.
 
@@ -331,10 +331,10 @@ type Layout interface {
 
 A `Layout` draws no status line of its own — in the tiling tree each pane paints its own status row — which is why `Widget` carries only `HandleEvent` and `Draw`, and `DrawStatusLine` lives on the separate `NodeWidget` interface that leaves implement.
 
-Two consumers reach the same `WidgetTree`, by two deliberately separate routes:
+Two consumers reach the same `TileLayout`, by two deliberately separate routes:
 
-- **Rendering and lifecycle — the top path.** `App → TabWidget → Tab → Layout interface → WidgetTree`. Everything on this path is generic: `TabWidget` and `Tab` see only the interface methods above, so neither can acquire a dependency on split-tree behaviour and a tab can host a completely different `Layout` with no changes.
-- **Application logic — the left path.** Code that genuinely needs split-specific operations (focus navigation, pane placement, splitting, leaf marks) takes the concrete `*WidgetTree` from the application's own accessor. Those operations are intentionally absent from the interface.
+- **Rendering and lifecycle — the top path.** `App → TabWidget → Tab → Layout interface → TileLayout`. Everything on this path is generic: `TabWidget` and `Tab` see only the interface methods above, so neither can acquire a dependency on split-tree behaviour and a tab can host a completely different `Layout` with no changes.
+- **Application logic — the left path.** Code that genuinely needs split-specific operations (focus navigation, pane placement, splitting, leaf marks) takes the concrete `*TileLayout` from the application's own accessor. Those operations are intentionally absent from the interface.
 
 Splitting the routes this way is what let the 28 forwarding methods `Tab` used to carry disappear: application code no longer hops through the container to reach the tree, while `Tab` stays small enough to host a future layout that has no panes at all. The application's accessor is the single place the interface is narrowed to a concrete type.
 
@@ -344,7 +344,7 @@ flowchart TD
     TabW["TabWidget"]
     Tab["Tab<br/>Title + Content Layout"]
     Iface(["Layout interface<br/>Widget + BuildLayout"])
-    WT["WidgetTree<br/>topology, geometry, focus, marks"]
+    WT["TileLayout<br/>topology, geometry, focus, marks"]
     FutureA["future layout"]
     FutureB["future layout"]
     Shell["application shell .Layout()<br/>the one type assertion"]
@@ -364,10 +364,10 @@ Solid arrows are runtime use (a call, a field); dotted arrows are the `implement
 
 *Source: [`diagrams/tab_layout.mermaid`](diagrams/tab_layout.mermaid)*
 
-**`WidgetTree` is the tiling implementation** and is handed to the tab as its content directly. There is no wrapper type between the interface and the tree, so every pane, focus and mark operation is reachable on the layout with no forwarding code:
+**`TileLayout` is the tiling implementation** and is handed to the tab as its content directly. There is no wrapper type between the interface and the tree, so every pane, focus and mark operation is reachable on the layout with no forwarding code:
 
 ```go
-lay := app.Layout() // *termforge.WidgetTree
+lay := app.Layout() // *termforge.TileLayout
 lay.FocusLeft()
 lay.Split(termforge.Vertical, pane)
 lay.SetLeafMark("code", leaf)
@@ -375,7 +375,7 @@ lay.SetLeafMark("code", leaf)
 
 **Do not add `Tab` or `TabWidget` methods that forward into a `Layout`.** Code needing arrangement-specific behaviour takes the layout and drives it directly. The accessor returns nil when the tab hosts a non-split layout, which is the signal that mark and slot APIs do not apply.
 
-A layout can also sit **inside a leaf**, giving two independent trees in one tab — it must implement `StatusLineDrawer` as well, since a leaf holds a `NodeWidget`. `WidgetTree.buildLayout` hands a nested layout its canvas. Focus arbitration between two trees is separate policy and is not implemented.
+A layout can also sit **inside a leaf**, giving two independent trees in one tab — it must implement `StatusLineDrawer` as well, since a leaf holds a `NodeWidget`. `TileLayout.buildLayout` hands a nested layout its canvas. Focus arbitration between two trees is separate policy and is not implemented.
 
 ## A Layout is a window manager
 
@@ -405,7 +405,7 @@ termforge ships three layouts. They share the contract above and differ in where
 come from and how events are routed.
 
 ```text
- WidgetTree             WidgetsList              Desktop
+ TileLayout             RowLayout              DesktopLayout
  tiling                 rows + floats            overlapping windows
 
  +-----+-----------+    +------------------+     +------------------+
@@ -417,24 +417,24 @@ come from and how events are routed.
                         +------------------+     +------------------+
 ```
 
-**`WidgetTree`: a tiling window manager** (like i3 or dwm, or Vim's splits).
+**`TileLayout`: a tiling window manager** (like i3 or dwm, or Vim's splits).
 - *Placement:* `BuildLayout` walks the split tree and derives every rect from the split ratios. The rects are rebuilt from the ratios on every pass and never written back, so shrinking the terminal and growing it again restores the layout.
 - *Stacking:* none. Windows never overlap, so paint order does not matter.
 - *Input:* it owns focus (`FocusLeft`, click to focus), separator dragging, and delivers the wheel to the pane under the pointer.
 - *Nesting:* a leaf can itself be a `Layout`, and `buildLayout` hands it its canvas.
 
-**`WidgetsList`: a panel / dock manager.** This is the `App`'s own layout for its chrome.
+**`RowLayout`: a panel / dock manager.** This is the `App`'s own layout for its chrome.
 - *Placement:* the rect comes from how a widget was registered. `AddRowWidget(w, n)` is a fixed band of `n` rows, `AddWidget(w)` fills what the bands leave, and `AddFloatingWidget(w, rectFn)` is placed by a callback on every pass.
 - *Stacking:* registration order. A floating widget registered last paints over the rows (the help window).
 - *Input:* it forwards events to every child. That suits chrome rows that each ignore what is not theirs, and it is the one place broadcasting is acceptable.
 
-**`Desktop`: a floating (stacking) window manager**, the Turbo Vision style. It lives in
+**`DesktopLayout`: a floating (stacking) window manager**, the Turbo Vision style. It lives in
 `internal/demo/desktop.go` and runs in `cmd/windemo`.
 - *Placement:* the rects are stored state that the user changes by dragging. `BuildLayout` only pulls them back inside the area after a resize.
 - *Stacking:* the slice order, last is on top. Clicking a window raises it.
 - *Input:* it hit-tests from the top window down. The title row starts a move (a double-click zooms the window to the full area and back), the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
 
-| | `WidgetTree` | `WidgetsList` | `Desktop` |
+| | `TileLayout` | `RowLayout` | `DesktopLayout` |
 |---|---|---|---|
 | Window manager type | tiling | panel / dock | floating, stacking |
 | Rects come from | split ratios | registration (`AddRowWidget`, ...) | stored state, changed by drag |
@@ -448,10 +448,10 @@ come from and how events are routed.
 ### How they nest
 
 Layouts are widgets, so they stack. In `cmd/demo` the frame is
-`App → WidgetsList → TabWidget → WidgetTree`, and in `cmd/windemo` it is
-`App → WidgetsList → TabWidget → Desktop`. The `App`'s `WidgetsList` is the outer window
+`App → RowLayout → TabWidget → TileLayout`, and in `cmd/windemo` it is
+`App → RowLayout → TabWidget → DesktopLayout`. The `App`'s `RowLayout` is the outer window
 manager (tab bar, workspace, status bands), and the tab's layout is the inner one for the
-workspace. A leaf of a `WidgetTree` can hold another layout in turn.
+workspace. A leaf of a `TileLayout` can hold another layout in turn.
 
 ### Writing a fourth one
 
@@ -467,7 +467,7 @@ The overlapping-windows layout needs no library change, because it uses only the
 
 ```go
 // BuildLayout: placement. Rects are state, so on resize only pull them back inside.
-func (d *Desktop) BuildLayout(c termforge.Canvas) {
+func (d *DesktopLayout) BuildLayout(c termforge.Canvas) {
     d.area = c.Rect()
     for _, w := range d.wins {
         d.clamp(w)
@@ -475,7 +475,7 @@ func (d *Desktop) BuildLayout(c termforge.Canvas) {
 }
 
 // Draw: compositing. Backdrop first, then windows bottom to top.
-func (d *Desktop) Draw(c termforge.Canvas) {
+func (d *DesktopLayout) Draw(c termforge.Canvas) {
     d.bg.Draw(c)
     for _, w := range d.wins {
         wc := c.WithRect(w.Rect)
@@ -496,7 +496,7 @@ Run it with `task run:windemo`; see [DEMO.md](DEMO.md#second-demo-overlapping-wi
 
 ## Tab management
 
-**Tab** is chrome: a title plus a `Layout`. For the tiling layout, focus and named leaf marks live on the **`WidgetTree`** itself. Mark **names** and focus policy are **application-private**; termforge stays free of application roles so unrelated apps can reuse it.
+**Tab** is chrome: a title plus a `Layout`. For the tiling layout, focus and named leaf marks live on the **`TileLayout`** itself. Mark **names** and focus policy are **application-private**; termforge stays free of application roles so unrelated apps can reuse it.
 
 ```mermaid
 flowchart LR
@@ -534,7 +534,7 @@ Only the active tab is laid out and painted, so an inactive tab costs nothing pe
 | Hand events/draw to active tab's Layout | Implemented |
 | Tab switching | Implemented (`SetActive` / `NextTab` / `PrevTab`) |
 | Tab header rendering | Implemented (`TabBarWidget`, a chrome row) |
-| Named leaf marks on WidgetTree | Implemented |
+| Named leaf marks on TileLayout | Implemented |
 | Generic non-tree tab content | Implemented (`Layout` interface); no second implementation yet |
 | Nested layout inside a leaf | Structurally supported; focus arbitration not implemented |
 | Tab close | Not implemented |
@@ -553,7 +553,7 @@ a.AddRowWidget(a.tabBar, 1)
 a.AddWidget(a.tab)
 ```
 
-It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Like other chrome it does not route its own input — `WidgetsList.HandleEvent` broadcasts without geometry — so the host hit-tests it:
+It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Like other chrome it does not route its own input — `RowLayout.HandleEvent` broadcasts without geometry — so the host hit-tests it:
 
 ```go
 if r := a.WidgetRect(a.tabBar); r.Contains(x, y) {
@@ -566,11 +566,11 @@ if r := a.WidgetRect(a.tabBar); r.Contains(x, y) {
 
 `TabAt` returns `-1` for the empty run past the last label, and `SetActive` ignores it, so a click on the bare part of the bar does nothing instead of falling through to a pane.
 
-Since the split tree is per tab, an application holding a `*WidgetTree` in a field would go stale the moment a tab is switched in. Take the active tree from the one accessor that narrows the interface instead:
+Since the split tree is per tab, an application holding a `*TileLayout` in a field would go stale the moment a tab is switched in. Take the active tree from the one accessor that narrows the interface instead:
 
 ```go
-func (a *App) Layout() *termforge.WidgetTree {
-    tree, _ := a.tab.Layout().(*termforge.WidgetTree)
+func (a *App) Layout() *termforge.TileLayout {
+    tree, _ := a.tab.Layout().(*termforge.TileLayout)
     return tree
 }
 ```
@@ -686,7 +686,7 @@ application displays — belongs in the application's own session type, not here
 | `:only` | Collapse to single pane | **Done** (`:only` / Ctrl-W o) |
 | `:resize +N/-N` | Adjust split ratio | Planned |
 
-Remaining items call into `WidgetTree` / `TabWidget` APIs from the command router ([INPUT.md](INPUT.md)).
+Remaining items call into `TileLayout` / `TabWidget` APIs from the command router ([INPUT.md](INPUT.md)).
 
 ---
 

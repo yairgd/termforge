@@ -80,7 +80,7 @@ type NodeWidget interface {
 }
 ```
 
-`Node.Widget`, `NewWidgetTree`, `WidgetTree.Split` and `ReplaceFocusedWidget` all
+`Node.Widget`, `NewTileLayout`, `TileLayout.Split` and `ReplaceFocusedWidget` all
 take a `NodeWidget`, so a pane that forgot its status row is a compile error
 rather than a blank band at the bottom of the pane.
 
@@ -149,7 +149,7 @@ classDiagram
 | `TableWidget` | Columnar list: `RectViewport`, selection, `/search`, copy |
 | `LoggerWidget` | Log pane over a `platform.Sink` |
 | `CmdWidget` | Vim-style `:` / `/` command line |
-| `TabWidget` | Tab container, one `WidgetTree` per tab |
+| `TabWidget` | Tab container, one `TileLayout` per tab |
 | `TabBarWidget` | Tab titles on one chrome row, active one highlighted |
 
 **Showing a view** swaps the widget on the focused leaf — an O(1) pointer swap, with no split, no new window, and no reload. The tree never learns the concrete widget type, so an application is free to keep singleton views, create panes on demand, or mix both. Applications typically keep a registry of named views and a jump list so the outgoing view can be restored.
@@ -162,7 +162,7 @@ classDiagram
 
 **Design decision:** widgets receive `Canvas`, not `tcell.Screen`. This prevents accidental full-screen draws and enforces layout boundaries.
 
-**Design decision:** widgets bind to models at creation time. The window manager (`WidgetTree`, `TabWidget`) plus the application's own view dispatch own widget lifecycle; models are owned by the application and outlive any single pane.
+**Design decision:** widgets bind to models at creation time. The window manager (`TileLayout`, `TabWidget`) plus the application's own view dispatch own widget lifecycle; models are owned by the application and outlive any single pane.
 
 ---
 
@@ -210,10 +210,10 @@ classDiagram
 | `Ratio` | — | Fraction of space for `First` (0.0–1.0) |
 | `canvas` | Assigned during layout | — |
 
-`WidgetTree` wraps the root node and tracks **focus**:
+`TileLayout` wraps the root node and tracks **focus**:
 
 ```go
-type WidgetTree struct {
+type TileLayout struct {
     root  *Node
     focus *Node
 }
@@ -222,7 +222,7 @@ type WidgetTree struct {
 Splitting converts the focused leaf into a split node:
 
 ```go
-func (w *WidgetTree) Split(dir SplitDir, newWidget Widget)
+func (w *TileLayout) Split(dir SplitDir, newWidget Widget)
 ```
 
 **Design decision:** splits always occur at the **focused** pane. This matches user expectation (split the pane I'm looking at) and avoids a separate "target pane" selection step in the common case.
@@ -252,7 +252,7 @@ flowchart TB
         R --> Split --> Border --> Assign
     end
 
-    subgraph DrawPhase["Draw (WidgetTree)"]
+    subgraph DrawPhase["Draw (TileLayout)"]
         Leaf["Leaf: Widget.Draw(canvas)"]
         Clear["ClearStatusLine on each leaf"]
         Restore["redrawGrid: restore separators"]
@@ -277,7 +277,7 @@ The gutter column/row is where `DrawVerticalLocal` / `DrawHorizontalLocal` write
 
 **Design decision:** `BuildLayout` sizes children using **`Units()`** (leaf-count weighting along the split axis). The `Ratio` field is set at split time (`0.5` default) and updated by `ComputeRatios` / `Rebalance`, but the current build path uses unit counts rather than `Ratio` directly.
 
-Each tab owns its content as a `Layout`, which is a `WidgetTree` in practice. `TabWidget.Draw` calls `BuildLayout` then `Draw` on the active tab only, so an inactive tab costs nothing per frame and keeps the geometry it had when it was last on screen.
+Each tab owns its content as a `Layout`, which is a `TileLayout` in practice. `TabWidget.Draw` calls `BuildLayout` then `Draw` on the active tab only, so an inactive tab costs nothing per frame and keeps the geometry it had when it was last on screen.
 
 Implementation: `widget_tree.go` (`buildLayout`), `tab.go`.
 
@@ -393,7 +393,7 @@ Focus determines which widget receives keyboard events inside the Workspace.
 
 ```mermaid
 flowchart LR
-    Tree["WidgetTree"]
+    Tree["TileLayout"]
     FocusNode["focus *Node"]
     LeafWidget["focus.Widget"]
     Tree --> FocusNode --> LeafWidget
@@ -401,7 +401,7 @@ flowchart LR
 
 Current behavior:
 
-- `WidgetTree.HandleEvent` forwards to the focused leaf's `Widget` only.
+- `TileLayout.HandleEvent` forwards to the focused leaf's `Widget` only.
 - New tree starts with focus on the root leaf.
 - `Split` moves focus to the **first** (original) child.
 - The **application** calls `tab.FocusLeft/Right/Up/Down()` from trie-bound callbacks (`<C-w>h/j/k/l`).

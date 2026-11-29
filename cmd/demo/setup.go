@@ -67,7 +67,7 @@ func (a *DemoApp) Init() error {
 
 // buildPanesTab is the first tab: one big pane beside a stacked pair, over a
 // full-width log.
-func (a *DemoApp) buildPanesTab() *termforge.WidgetTree {
+func (a *DemoApp) buildPanesTab() *termforge.TileLayout {
 	main := demo.NewScrollPane("main",
 		"termforge demo — a host app with no debugger in it.",
 		"",
@@ -109,7 +109,7 @@ func (a *DemoApp) buildPanesTab() *termforge.WidgetTree {
 // buildColumnsTab is the second tab: a banner over three columns. The two tabs
 // hold unrelated trees, so switching swaps the whole geometry — and each keeps
 // its own focused pane, ratios and separator drags.
-func (a *DemoApp) buildColumnsTab() *termforge.WidgetTree {
+func (a *DemoApp) buildColumnsTab() *termforge.TileLayout {
 	notes := demo.NewScrollPane("notes",
 		"second tab — a banner over three columns.",
 		"",
@@ -164,10 +164,10 @@ func (a *DemoApp) buildColumnsTab() *termforge.WidgetTree {
 	return tree
 }
 
-// wireTree applies what a freshly built WidgetTree does not carry: clipboard
+// wireTree applies what a freshly built TileLayout does not carry: clipboard
 // for status-band copy, the resize hook, this demo's equalalways policy, and
 // the shared command line pinned to its bottom edge.
-func (a *DemoApp) wireTree(tree *termforge.WidgetTree) {
+func (a *DemoApp) wireTree(tree *termforge.TileLayout) {
 	tree.SetStatusClipboard(a.ClipboardIO())
 	tree.SetOnResize(a.RequestFrame)
 	tree.SetEqualAlways(false)
@@ -206,7 +206,7 @@ func (a *DemoApp) newWidgetTable() *termforge.TableWidget {
 	t.AddRow("LoggerWidget", "log", "leveled log pane")
 	t.AddRow("TabWidget", "frame", "holds the active Layout")
 	t.AddRow("TabBarWidget", "chrome", "tab titles, one row")
-	t.AddRow("WidgetTree", "frame", "the split tree itself")
+	t.AddRow("TileLayout", "frame", "the split tree itself")
 
 	w.InitSelectionKeyBindings()
 	w.SetClipboard(a.ClipboardIO())

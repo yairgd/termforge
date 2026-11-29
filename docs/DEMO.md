@@ -158,7 +158,7 @@ with the tab that holds it, so naming a pane in the other tab switches to it fir
 | Pointer | Action |
 |---------|--------|
 | Click a tab title | Switch to that tab (`TabBarWidget.TabAt`) |
-| Click a pane | Focus it (`WidgetTree.FocusAt`) |
+| Click a pane | Focus it (`TileLayout.FocusAt`) |
 | Drag a separator | Resize the two adjacent panes only |
 | Wheel | Scroll the pane under the pointer, focused or not |
 | Drag inside a pane | Select text; middle-click pastes (PRIMARY) |
@@ -167,7 +167,7 @@ with the tab that holds it, so naming a pane in the other tab switches to it fir
 
 The demo's own mouse code decides only *which surface* gets the event. Focus, drag,
 scroll, selection, and the status-label copy are all framework behavior reached through
-`WidgetTree.FocusAt` and `TabWidget.HandleEvent`.
+`TileLayout.FocusAt` and `TabWidget.HandleEvent`.
 
 ---
 
@@ -213,7 +213,7 @@ first, so it takes the top line; the workspace fills the rest. The cmdline is a 
 pinned to the bottom of the split tree, so the line above it is that split's own separator.
 The help overlay owns no layout space at all — `helpRect` positions it per frame. Order is
 the whole trick behind the floating window: added last, it paints over the workspace.
-Nothing recomputes rects on resize; the App's `WidgetsList` rebuilds them from the new
+Nothing recomputes rects on resize; the App's `RowLayout` rebuilds them from the new
 canvas.
 
 The cmdline is one widget shared by both trees, because it is global and the tree it is
@@ -255,12 +255,12 @@ composition and would join the window frame into the pane separators underneath.
 it is visible it takes the keyboard and the pointer, and a click outside closes it and
 falls through to the pane below.
 
-**Deleting the last pane is the caller's policy.** `WidgetTree.DeleteFocus` reports
+**Deleting the last pane is the caller's policy.** `TileLayout.DeleteFocus` reports
 `true` when it declined, which `:close` turns into a logged warning and `:quit` turns
 into exiting the app.
 
 **One accessor narrows the `Layout`.** With two tabs there is no single tree to keep in a
-field, so `DemoApp.Layout()` type-asserts the active tab's `Layout` to `*WidgetTree` and
+field, so `DemoApp.Layout()` type-asserts the active tab's `Layout` to `*TileLayout` and
 every command goes through it. Nothing has to be updated when a tab is switched in, and a
 tab hosting some other `Layout` later would show up as a nil return rather than a stale
 pointer to the tree it replaced.
@@ -298,12 +298,12 @@ task run:windemo:lua
 
 | Window | Contents |
 |--------|----------|
-| Lua | a `WidgetTree` with two tiles: the LED matrix on top, the Lua console in the bottom third. The `mat` library draws on the matrix; `help()` lists it. |
+| Lua | a `TileLayout` with two tiles: the LED matrix on top, the Lua console in the bottom third. The `mat` library draws on the matrix; `help()` lists it. |
 | About Lua | what the embedded Lua is, and the files involved |
 
 Without the tag these windows are not built, so the default demo needs no C compiler.
 
-The arrangement is `demo.Desktop` in `internal/demo/desktop.go`, a `termforge.Layout`
+The arrangement is `demo.DesktopLayout` in `internal/demo/desktop.go`, a `termforge.Layout`
 hosted in a tab exactly as the split tree is in `cmd/demo`. See
 [A Layout is a window manager](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager) for how it
 compares with the other two layouts.
@@ -314,7 +314,7 @@ The app is made of these files:
 |------|----------|
 | `cmd/windemo/main.go` | `main`: menu row, the desktop in a tab, status row, three sample windows, `Ctrl-Q` |
 | `cmd/windemo/lua_on.go` | with `-tags lua`: the Lua and About Lua windows (`lua_off.go` is the empty stub) |
-| `internal/demo/desktop.go` | `Desktop` (the layout), `Window`, `Backdrop`, `Bar` |
+| `internal/demo/desktop.go` | `DesktopLayout` (the layout), `Window`, `Backdrop`, `Bar` |
 | `internal/demo/desktop_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
 | `internal/demo/scroll_pane.go` | `ScrollPane`, the text inside each window (shared with `cmd/demo`) |
 
@@ -323,13 +323,13 @@ It adds nothing to the library. These existing files in the root `termforge` pac
 | File | Role here |
 |------|-----------|
 | `app.go` | the frame loop, event polling, and the chrome list |
-| `widgets_list.go` | `WidgetsList`: stacks the menu row, the workspace and the status row |
+| `widgets_list.go` | `RowLayout`: stacks the menu row, the workspace and the status row |
 | `tab.go` | `TabWidget`: calls `BuildLayout` then `Draw` on the desktop |
 | `layout.go`, `widget.go` | the `Layout` and `Widget` interfaces the desktop implements |
 | `canvas.go`, `rect.go`, `grid.go` | drawing and geometry: `WithRect`, `ChildRect`, `NewRect`, `Fill`, `Print` |
 | `scroll_document.go` | the text view behind `ScrollPane` |
 
-`WidgetTree` is used only inside the Lua window, to split the matrix from the console.
+`TileLayout` is used only inside the Lua window, to split the matrix from the console.
 
 ---
 

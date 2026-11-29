@@ -22,7 +22,7 @@ type AppApi interface {
 
 type App struct {
 	Api     AppApi
-	widgets WidgetsList
+	widgets RowLayout
 	screen  tcell.Screen
 	exit    bool
 	// cmdline owns paste in command mode wherever it is placed — a chrome row
@@ -72,7 +72,7 @@ func NewApp() *App {
 func (app *App) Exit() { app.exit = true }
 
 // AddWidget registers chrome that fills the rows the fixed-height ones leave
-// over (the workspace band). See WidgetsList for the placement rules.
+// over (the workspace band). See RowLayout for the placement rules.
 func (app *App) AddWidget(w Widget) { app.widgets.AddWidget(w) }
 
 // AddRowWidget registers a full-width band of rows rows, stacked below the

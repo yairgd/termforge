@@ -20,13 +20,13 @@ type layoutGeom struct {
 	sepRect    Rect   // separator hit target (screen coords)
 }
 
-// WidgetTree is the tiling Layout: panes separated by draggable splits, with
+// TileLayout is the tiling Layout: panes separated by draggable splits, with
 // Vim-style focus navigation and named leaf marks.
 //
 // It is handed to a Tab as its content directly — there is no wrapper type, so
 // every tree operation stays reachable on the layout with no forwarding code
 // (tree.FocusLeft(), tree.SetLeafMark(...), tree.Split(...)).
-type WidgetTree struct {
+type TileLayout struct {
 	root  *Node
 	focus *Node
 
@@ -53,47 +53,47 @@ type WidgetTree struct {
 }
 
 // SetStatusClipboard wires copy for status-band mouse selection.
-func (w *WidgetTree) SetStatusClipboard(io ClipboardIO) {
+func (w *TileLayout) SetStatusClipboard(io ClipboardIO) {
 	if w == nil {
 		return
 	}
 	w.statusClip = io
 }
 
-func (w *WidgetTree) SetOnResize(fn func()) {
+func (w *TileLayout) SetOnResize(fn func()) {
 	w.onResize = fn
 }
 
-func (w *WidgetTree) SetEqualAlways(v bool) {
+func (w *TileLayout) SetEqualAlways(v bool) {
 	w.equalAlways = v
 }
 
-func (w *WidgetTree) EqualAlways() bool {
+func (w *TileLayout) EqualAlways() bool {
 	return w.equalAlways
 }
 
 // Rebalance sets every split Ratio from directional leaf weights (1/N).
 // Used by :set equalalways when the user wants an immediate equalize.
-func (w *WidgetTree) Rebalance() {
+func (w *TileLayout) Rebalance() {
 	if w != nil && w.root != nil {
 		ComputeRatios(w.root)
 	}
 }
 
 // Root returns the tree root (for tests / layout inspection).
-func (w *WidgetTree) Root() *Node {
+func (w *TileLayout) Root() *Node {
 	if w == nil {
 		return nil
 	}
 	return w.root
 }
 
-func (w *WidgetTree) SetInsertActive(active bool) {
+func (w *TileLayout) SetInsertActive(active bool) {
 	w.insertActive = active
 }
 
 // FocusedWidget returns the leaf widget that currently has focus.
-func (w *WidgetTree) FocusedWidget() NodeWidget {
+func (w *TileLayout) FocusedWidget() NodeWidget {
 	leaf := w.FocusedLeaf()
 	if leaf == nil {
 		return nil
@@ -102,7 +102,7 @@ func (w *WidgetTree) FocusedWidget() NodeWidget {
 }
 
 // FocusedLeaf returns the focused leaf node (walks into First if focus is a split).
-func (w *WidgetTree) FocusedLeaf() *Node {
+func (w *TileLayout) FocusedLeaf() *Node {
 	if w.focus == nil {
 		return nil
 	}
@@ -118,7 +118,7 @@ func (w *WidgetTree) FocusedLeaf() *Node {
 
 // FocusWidget sets focus to the leaf that currently shows widget.
 // Does not require layout geometry (safe at startup before BuildLayout).
-func (w *WidgetTree) FocusWidget(widget Widget) bool {
+func (w *TileLayout) FocusWidget(widget Widget) bool {
 	if w == nil || widget == nil {
 		return false
 	}
@@ -132,7 +132,7 @@ func (w *WidgetTree) FocusWidget(widget Widget) bool {
 }
 
 // FocusLeaf sets focus to leaf if it belongs to this tree.
-func (w *WidgetTree) FocusLeaf(leaf *Node) bool {
+func (w *TileLayout) FocusLeaf(leaf *Node) bool {
 	if w == nil || leaf == nil || leaf.Type != NodeLeaf {
 		return false
 	}
@@ -146,7 +146,7 @@ func (w *WidgetTree) FocusLeaf(leaf *Node) bool {
 }
 
 // FindLeaf returns the first leaf for which match returns true.
-func (w *WidgetTree) FindLeaf(match func(Widget) bool) *Node {
+func (w *TileLayout) FindLeaf(match func(Widget) bool) *Node {
 	if w == nil || match == nil {
 		return nil
 	}
@@ -160,7 +160,7 @@ func (w *WidgetTree) FindLeaf(match func(Widget) bool) *Node {
 
 // SetLeafMark bookmarks leaf under name. Passing a nil leaf clears the mark.
 // No-op if leaf is not a leaf node in this tree.
-func (w *WidgetTree) SetLeafMark(name string, leaf *Node) {
+func (w *TileLayout) SetLeafMark(name string, leaf *Node) {
 	if w == nil || name == "" {
 		return
 	}
@@ -181,7 +181,7 @@ func (w *WidgetTree) SetLeafMark(name string, leaf *Node) {
 
 // LeafMark returns the leaf bookmarked as name, or nil if missing or no longer
 // in this tree (stale marks are cleared).
-func (w *WidgetTree) LeafMark(name string) *Node {
+func (w *TileLayout) LeafMark(name string) *Node {
 	if w == nil || name == "" || w.leafMarks == nil {
 		return nil
 	}
@@ -193,7 +193,7 @@ func (w *WidgetTree) LeafMark(name string) *Node {
 	return leaf
 }
 
-func (w *WidgetTree) containsLeaf(leaf *Node) bool {
+func (w *TileLayout) containsLeaf(leaf *Node) bool {
 	for _, n := range CollectLeaves(w.root) {
 		if n == leaf {
 			return true
@@ -204,7 +204,7 @@ func (w *WidgetTree) containsLeaf(leaf *Node) bool {
 
 // TopLeftLeaf returns the leaf nearest the top-left of the layout.
 // Before geometry exists, returns the first DFS leaf (left/top in default trees).
-func (w *WidgetTree) TopLeftLeaf() *Node {
+func (w *TileLayout) TopLeftLeaf() *Node {
 	if w == nil {
 		return nil
 	}
@@ -230,7 +230,7 @@ func (w *WidgetTree) TopLeftLeaf() *Node {
 // ReplaceFocusedWidget swaps the widget on the focused leaf in O(1).
 // Tree structure and geometry are unchanged. Returns false if there is no leaf
 // or widget is nil.
-func (w *WidgetTree) ReplaceFocusedWidget(widget NodeWidget) bool {
+func (w *TileLayout) ReplaceFocusedWidget(widget NodeWidget) bool {
 	if widget == nil {
 		return false
 	}
@@ -245,7 +245,7 @@ func (w *WidgetTree) ReplaceFocusedWidget(widget NodeWidget) bool {
 // ReplaceMatchingLeafWidget sets widget on the first non-focused leaf for which
 // match returns true. Used to update a matching pane without stealing focus from
 // the currently focused leaf. Returns false if no matching leaf is found.
-func (w *WidgetTree) ReplaceMatchingLeafWidget(widget NodeWidget, match func(Widget) bool) bool {
+func (w *TileLayout) ReplaceMatchingLeafWidget(widget NodeWidget, match func(Widget) bool) bool {
 	if widget == nil || match == nil {
 		return false
 	}
@@ -263,25 +263,25 @@ func (w *WidgetTree) ReplaceMatchingLeafWidget(widget NodeWidget, match func(Wid
 	return false
 }
 
-func NewWidgetTree(newWidget NodeWidget) *WidgetTree {
+func NewTileLayout(newWidget NodeWidget) *TileLayout {
 	node := &Node{Type: NodeLeaf, Widget: newWidget, Ratio: 1, parent: nil}
 
-	return &WidgetTree{
+	return &TileLayout{
 		root:  node,
 		focus: node,
 		geom:  make(map[*Node]layoutGeom),
 	}
 }
 
-func (w *WidgetTree) leafCanvas(n *Node) Canvas {
+func (w *TileLayout) leafCanvas(n *Node) Canvas {
 	return w.geom[n].canvas
 }
 
-func (w *WidgetTree) leafRect(n *Node) Rect {
+func (w *TileLayout) leafRect(n *Node) Rect {
 	return w.geom[n].canvas.Rect()
 }
 
-func (w *WidgetTree) extentAlong(n *Node, dir SplitDir) int {
+func (w *TileLayout) extentAlong(n *Node, dir SplitDir) int {
 	g := w.geom[n]
 	var r Rect
 	if n.Type == NodeLeaf {
@@ -295,7 +295,7 @@ func (w *WidgetTree) extentAlong(n *Node, dir SplitDir) int {
 	return r.H()
 }
 
-func (w *WidgetTree) Split(dir SplitDir, newWidget NodeWidget) {
+func (w *TileLayout) Split(dir SplitDir, newWidget NodeWidget) {
 
 	node := w.focus
 
@@ -322,7 +322,7 @@ func (w *WidgetTree) Split(dir SplitDir, newWidget NodeWidget) {
 //
 // Re-pinning replaces a previous bottom chrome leaf, which is what a :layout
 // switch does after mounting a freshly built tree.
-func (w *WidgetTree) PinBottom(widget NodeWidget, rows int) {
+func (w *TileLayout) PinBottom(widget NodeWidget, rows int) {
 	if w == nil || widget == nil || rows < 1 {
 		return
 	}
@@ -339,7 +339,7 @@ func (w *WidgetTree) PinBottom(widget NodeWidget, rows int) {
 }
 
 // pinnedBottom returns the bottom chrome leaf, or nil when nothing is pinned.
-func (w *WidgetTree) pinnedBottom() *Node {
+func (w *TileLayout) pinnedBottom() *Node {
 	if w == nil || w.root == nil || w.root.Type != NodeSplit || w.root.FixedSecond <= 0 {
 		return nil
 	}
@@ -349,7 +349,7 @@ func (w *WidgetTree) pinnedBottom() *Node {
 // PinnedBottomRect is the screen rect of the pinned chrome leaf, or the zero
 // Rect when nothing is pinned. Hosts hit-test with it (the widget has no rect
 // in the App chrome list anymore), and a zero Rect contains no point.
-func (w *WidgetTree) PinnedBottomRect() Rect {
+func (w *TileLayout) PinnedBottomRect() Rect {
 	n := w.pinnedBottom()
 	if n == nil {
 		return Rect{}
@@ -357,7 +357,7 @@ func (w *WidgetTree) PinnedBottomRect() Rect {
 	return w.leafRect(n)
 }
 
-func (l *WidgetTree) HandleEvent(ev tcell.Event) {
+func (l *TileLayout) HandleEvent(ev tcell.Event) {
 	if me, ok := ev.(*tcell.EventMouse); ok {
 		if l.handleMouse(me) {
 			return
@@ -385,7 +385,7 @@ func (l *WidgetTree) HandleEvent(ev tcell.Event) {
 	}
 }
 
-func (l *WidgetTree) deliverMouse(n *Node, ev tcell.Event) {
+func (l *TileLayout) deliverMouse(n *Node, ev tcell.Event) {
 	if mol, ok := n.Widget.(MouseOriginLeaf); ok {
 		r := l.leafRect(n)
 		mol.SetMouseOrigin(r.X(), r.Y())
@@ -393,7 +393,7 @@ func (l *WidgetTree) deliverMouse(n *Node, ev tcell.Event) {
 	n.Widget.HandleEvent(ev)
 }
 
-func (l *WidgetTree) leafAtPoint(x, y int) *Node {
+func (l *TileLayout) leafAtPoint(x, y int) *Node {
 	for _, n := range CollectLeaves(l.root) {
 		r := l.leafRect(n)
 		if r.Contains(x, y) || statusBandContains(r, x, y) {
@@ -403,7 +403,7 @@ func (l *WidgetTree) leafAtPoint(x, y int) *Node {
 	return nil
 }
 
-func (l *WidgetTree) handleMouse(me *tcell.EventMouse) bool {
+func (l *TileLayout) handleMouse(me *tcell.EventMouse) bool {
 	mx, my := me.Position()
 	primary := me.Buttons()&tcell.ButtonPrimary != 0
 
@@ -447,7 +447,7 @@ func (l *WidgetTree) handleMouse(me *tcell.EventMouse) bool {
 	return false
 }
 
-func (l *WidgetTree) leafAtStatus(x, y int) *Node {
+func (l *TileLayout) leafAtStatus(x, y int) *Node {
 	for _, n := range CollectLeaves(l.root) {
 		if statusBandContains(l.leafRect(n), x, y) {
 			return n
@@ -458,7 +458,7 @@ func (l *WidgetTree) leafAtStatus(x, y int) *Node {
 
 // statusClickOnLabel is true when x hits the visible name text only
 // (not the "▎ " prefix and not empty bar to the right of the painted name).
-func (l *WidgetTree) statusClickOnLabel(n *Node, x int) bool {
+func (l *TileLayout) statusClickOnLabel(n *Node, x int) bool {
 	if n == nil {
 		return false
 	}
@@ -477,7 +477,7 @@ func (l *WidgetTree) statusClickOnLabel(n *Node, x int) bool {
 }
 
 // noteStatusDoubleClick updates multi-click state; true on the second click.
-func (l *WidgetTree) noteStatusDoubleClick(n *Node, mx int, when time.Time) bool {
+func (l *TileLayout) noteStatusDoubleClick(n *Node, mx int, when time.Time) bool {
 	label := statusLabelOf(n.Widget)
 	r := l.leafRect(n)
 	col := runeIndexAtLocalX(label, mx-r.X(), statusLabelPrefixCols)
@@ -493,7 +493,7 @@ func (l *WidgetTree) noteStatusDoubleClick(n *Node, mx int, when time.Time) bool
 	return l.statusSel.clickCount == 2
 }
 
-func (l *WidgetTree) statusCopyFullLabel(n *Node) {
+func (l *TileLayout) statusCopyFullLabel(n *Node) {
 	label := statusLabelOf(n.Widget)
 	if label == "" {
 		return
@@ -511,14 +511,14 @@ func (l *WidgetTree) statusCopyFullLabel(n *Node) {
 	l.copyStatusText(label)
 }
 
-func (l *WidgetTree) copyStatusText(text string) {
+func (l *TileLayout) copyStatusText(text string) {
 	if text == "" || l.statusClip.Copy == nil {
 		return
 	}
 	l.statusClip.Copy(text)
 }
 
-func (l *WidgetTree) paintStatusSelection() {
+func (l *TileLayout) paintStatusSelection() {
 	s := &l.statusSel
 	if s.leaf == nil || !s.hasSel {
 		return
@@ -536,7 +536,7 @@ func (l *WidgetTree) paintStatusSelection() {
 	}
 }
 
-func (l *WidgetTree) findSeparator(x, y int) *Node {
+func (l *TileLayout) findSeparator(x, y int) *Node {
 	var found *Node
 	WalkSplits(l.root, func(n *Node) {
 		if found != nil {
@@ -558,7 +558,7 @@ func (l *WidgetTree) findSeparator(x, y int) *Node {
 	return found
 }
 
-func (l *WidgetTree) updateSplitDrag(mx, my int) {
+func (l *TileLayout) updateSplitDrag(mx, my int) {
 	n := l.dragSplit
 	if n == nil || n.Type != NodeSplit {
 		return
@@ -604,11 +604,11 @@ func (l *WidgetTree) updateSplitDrag(mx, my int) {
 	}
 }
 
-func (l *WidgetTree) IsDraggingSeparator() bool {
+func (l *TileLayout) IsDraggingSeparator() bool {
 	return l.dragSplit != nil
 }
 
-func (t *WidgetTree) FocusAt(x, y int) bool {
+func (t *TileLayout) FocusAt(x, y int) bool {
 	if n := t.leafAtPoint(x, y); n != nil {
 		t.focus = n
 		return true
@@ -617,26 +617,26 @@ func (t *WidgetTree) FocusAt(x, y int) bool {
 }
 
 // FocusRight/Left/Down/Up focus the nearest leaf on that side.
-func (t *WidgetTree) FocusRight() {
+func (t *TileLayout) FocusRight() {
 	t.focusNearest(func(cur, n Rect) (int, int) { return n.x - cur.Right(), n.CenterY() - cur.CenterY() })
 }
 
-func (t *WidgetTree) FocusLeft() {
+func (t *TileLayout) FocusLeft() {
 	t.focusNearest(func(cur, n Rect) (int, int) { return cur.x - n.Right(), n.CenterY() - cur.CenterY() })
 }
 
-func (t *WidgetTree) FocusDown() {
+func (t *TileLayout) FocusDown() {
 	t.focusNearest(func(cur, n Rect) (int, int) { return n.y - cur.Bottom(), n.CenterX() - cur.CenterX() })
 }
 
-func (t *WidgetTree) FocusUp() {
+func (t *TileLayout) FocusUp() {
 	t.focusNearest(func(cur, n Rect) (int, int) { return cur.y - n.Bottom(), n.CenterX() - cur.CenterX() })
 }
 
 // focusNearest focuses the leaf with the lowest score. gap returns the distance
 // along the direction (negative = wrong side, skipped) and the off-axis offset
 // between centers; the gap counts DirectionWeight times more than the offset.
-func (t *WidgetTree) focusNearest(gap func(cur, n Rect) (along, across int)) {
+func (t *TileLayout) focusNearest(gap func(cur, n Rect) (along, across int)) {
 	curR := t.leafRect(t.focus)
 	var best *Node
 	bestScore := math.MaxInt
@@ -657,7 +657,7 @@ func (t *WidgetTree) focusNearest(gap func(cur, n Rect) (along, across int)) {
 	}
 }
 
-func (t *WidgetTree) DeleteFocus() bool {
+func (t *TileLayout) DeleteFocus() bool {
 	if t.focus == nil {
 		return false
 	}
@@ -716,7 +716,7 @@ func (t *WidgetTree) DeleteFocus() bool {
 
 // OnlyFocus collapses the tree to the focused leaf (Vim Ctrl-W o / :only).
 // Other panes are removed from the layout; the focused widget fills the tab.
-func (t *WidgetTree) OnlyFocus() bool {
+func (t *TileLayout) OnlyFocus() bool {
 	leaf := t.FocusedLeaf()
 	if leaf == nil {
 		return false
@@ -757,7 +757,7 @@ func HorizontalOverlap(a, b Rect) bool {
 		b.X() < a.Right()
 }
 
-func (l *WidgetTree) Draw(c Canvas) {
+func (l *TileLayout) Draw(c Canvas) {
 	// A console too small for every split leaves those panes without geometry.
 	// Skip them: a 0x0 canvas is not something widgets can paint into, and the
 	// xterm emulator behind terminal panes panics when resized to it.
@@ -788,7 +788,7 @@ func (l *WidgetTree) Draw(c Canvas) {
 	l.paintStatusSelection()
 }
 
-func (l *WidgetTree) redrawGrid(node *Node, c Canvas) {
+func (l *TileLayout) redrawGrid(node *Node, c Canvas) {
 	if node == nil || node.Type == NodeLeaf {
 		return
 	}
@@ -870,7 +870,7 @@ func horizontalSplitRects(node *Node, c Canvas) (topH, bottomH int, r1, r2 Rect)
 	return topH, bottomH, r1, r2
 }
 
-func (l *WidgetTree) BuildLayout(c Canvas) {
+func (l *TileLayout) BuildLayout(c Canvas) {
 	// Geometry is derived from the ratios and never written back, so a build is
 	// idempotent and a resize is reversible: shrinking the terminal far enough to
 	// clamp a pane against minPaneCells and growing it again restores the
@@ -889,7 +889,7 @@ func (l *WidgetTree) BuildLayout(c Canvas) {
 // collapseChild picks the child that takes the whole region when a split cannot
 // give both sides minPaneCells. The subtree holding focus wins, so the pane the
 // user is working in stays on screen rather than the console going blank.
-func (l *WidgetTree) collapseChild(node *Node) *Node {
+func (l *TileLayout) collapseChild(node *Node) *Node {
 	if l.focus != nil && subtreeContains(node.Second, l.focus) {
 		return node.Second
 	}
@@ -909,7 +909,7 @@ func subtreeContains(n, target *Node) bool {
 	return found
 }
 
-func (l *WidgetTree) buildLayout(node *Node, c Canvas) {
+func (l *TileLayout) buildLayout(node *Node, c Canvas) {
 	if node == nil {
 		return
 	}

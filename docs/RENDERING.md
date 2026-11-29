@@ -139,12 +139,12 @@ c.DrawVerticalLocal(leftW, 0, c.H(), false)
 c.DrawHorizontalLocal(topH, 0, c.W(), false)
 ```
 
-These call into `Grid.DrawVertical` / `DrawHorizontal`, setting edge flags on the separator line. During the draw phase, `WidgetTree.redrawGrid` repeats these calls after widget content is drawn so separators recover from overwrites. Border cells reset `Rune = 0` and `Style = tcell.StyleDefault` before edge flags are applied.
+These call into `Grid.DrawVertical` / `DrawHorizontal`, setting edge flags on the separator line. During the draw phase, `TileLayout.redrawGrid` repeats these calls after widget content is drawn so separators recover from overwrites. Border cells reset `Rune = 0` and `Style = tcell.StyleDefault` before edge flags are applied.
 
 ```mermaid
 flowchart TB
-    Build["WidgetTree.BuildLayout"]
-    Draw["WidgetTree.Draw"]
+    Build["TileLayout.BuildLayout"]
+    Draw["TileLayout.Draw"]
     DV["DrawVerticalLocal"]
     DH["DrawHorizontalLocal"]
     Grid["Grid edge flags"]
@@ -158,7 +158,7 @@ flowchart TB
     Grid --> Compose --> Tcell
 ```
 
-**Design decision:** borders belong to the **WidgetTree geometry pass**, not widgets. Widgets should not draw their own outer frame — this prevents double borders and misaligned corners in nested splits.
+**Design decision:** borders belong to the **TileLayout geometry pass**, not widgets. Widgets should not draw their own outer frame — this prevents double borders and misaligned corners in nested splits.
 
 **Planned:** focused pane gets `bold=true` on its bordering edges for visual feedback. Today, focus is indicated by the per-pane status line (`▎ {name}`) at the bottom of the focused leaf.
 
@@ -269,7 +269,7 @@ Implementation: `utf.go`, `cell.go`.
 
 ## Per-pane status line
 
-The focused workspace pane paints a one-row status band below its content area. This happens in the `WidgetTree.Draw` phase **after** widgets draw and split borders are restored:
+The focused workspace pane paints a one-row status band below its content area. This happens in the `TileLayout.Draw` phase **after** widgets draw and split borders are restored:
 
 | Step | Function | Purpose |
 |------|----------|---------|

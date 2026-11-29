@@ -8,15 +8,15 @@ import (
 
 // pinnedTree is the shape every host builds: a two-pane workspace with the
 // cmdline pinned to the bottom row.
-func pinnedTree() (*WidgetTree, NodeWidget) {
-	tree := NewWidgetTree(NewStubWidget("code"))
+func pinnedTree() (*TileLayout, NodeWidget) {
+	tree := NewTileLayout(NewStubWidget("code"))
 	tree.Split(Horizontal, NewStubWidget("gdb"))
 	cmd := NewStubWidget("")
 	tree.PinBottom(cmd, 1)
 	return tree, cmd
 }
 
-func buildPinned(t *testing.T, tree *WidgetTree, w, h int) Canvas {
+func buildPinned(t *testing.T, tree *TileLayout, w, h int) Canvas {
 	t.Helper()
 	c := NewCanvas(NewGrid(w, h)).WithRect(NewRect(0, 0, w, h))
 	tree.BuildLayout(c)

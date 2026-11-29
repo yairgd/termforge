@@ -1,7 +1,7 @@
 package termforge
 
 // layout_tree.go holds binary-tree traversal and ratio algorithms for Node.
-// It is UI-free: no Canvas/Rect dependencies. WidgetTree supplies extents when
+// It is UI-free: no Canvas/Rect dependencies. TileLayout supplies extents when
 // pin helpers need absolute sizes from the last layout frame.
 
 // WalkLeaves visits every leaf under n in left-to-right order.

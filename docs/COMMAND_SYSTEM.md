@@ -338,7 +338,7 @@ type CompletionMsg struct {
 | Subscriber | A `CompletionView` | `CompletionPopupWidget` (floating window) or `CompletionBarWidget` (chrome row); multi-match → `ModeCompletion` |
 | Keys | `ModeCompletion` | Left/Right/Up/Down cycle; Esc → `ModeCommand`; Enter applies token |
 
-Single unique match still auto-inserts in `ModeCommand` (no mode switch). Either view is `App` chrome (drawn after `TabWidget`), not a `WidgetTree` leaf.
+Single unique match still auto-inserts in `ModeCommand` (no mode switch). Either view is `App` chrome (drawn after `TabWidget`), not a `TileLayout` leaf.
 
 **Architecture note:** the wildmenu is not a popup *layer*. Whichever view is attached, it is an ordinary widget — `AddFloatingWidget` or `AddRowWidget`, mode-routed keys, draw-only-when-active — and registration order is the whole z-order. See [WINDOW_MANAGEMENT.md](WINDOW_MANAGEMENT.md#extending-chrome-no-popup-layer).
 

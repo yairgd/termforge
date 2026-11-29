@@ -14,7 +14,7 @@ type CompletionView interface {
 	Active() bool
 }
 
-// CompletionBarWidget is chrome (not a WidgetTree leaf): one full-width row,
+// CompletionBarWidget is chrome (not a TileLayout leaf): one full-width row,
 // registered with AddRowWidget, or floating on a row of the host's choosing —
 // gdbforge overlays the separator above the cmdline. It only paints items +
 // selection from CompletionMenu via SetItems — no selection ownership.

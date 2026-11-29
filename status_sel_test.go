@@ -28,7 +28,7 @@ func TestStatusBandContains(t *testing.T) {
 func TestStatusDoubleClickCopiesFullLabel(t *testing.T) {
 	var copied string
 	w := &stubPane{BaseWidget: BaseWidget{PaneName: "/tmp/foo.c"}, id: "code"}
-	tree := NewWidgetTree(w)
+	tree := NewTileLayout(w)
 	tree.SetStatusClipboard(ClipboardIO{Copy: func(s string) { copied = s }})
 	leaf := tree.FocusedLeaf()
 	tree.geom = map[*Node]layoutGeom{
@@ -54,7 +54,7 @@ func TestStatusDoubleClickCopiesFullLabel(t *testing.T) {
 func TestFocusAtStatusBand(t *testing.T) {
 	a := &stubPane{id: "a"}
 	b := &stubPane{id: "b"}
-	tree := NewWidgetTree(a)
+	tree := NewTileLayout(a)
 	tree.Split(Vertical, b)
 	leaves := CollectLeaves(tree.root)
 	tree.geom = map[*Node]layoutGeom{
@@ -69,7 +69,7 @@ func TestFocusAtStatusBand(t *testing.T) {
 func TestFindSeparatorOnStatusRowIncludingLabel(t *testing.T) {
 	code := &stubPane{BaseWidget: BaseWidget{PaneName: "/tmp/foo.c"}, id: "code"}
 	gdb := &stubPane{id: "gdb"}
-	tree := NewWidgetTree(code)
+	tree := NewTileLayout(code)
 	tree.Split(Horizontal, gdb)
 	leaves := CollectLeaves(tree.root)
 	top := leaves[0]
