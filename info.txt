@@ -1,0 +1,5 @@
+task build                          # builds bin/monitor (and the rest)
+bin/service &                       # the headless hub, if the TUI isn't already running it
+cp cmd/collector/example.json ~/.tradedeck/symbols.json   # then edit it to your accounts and symbols
+bin/monitor --json=$HOME/.tradedeck/symbols.json \
+            --default-silence=5m --max-silence=EURUSD:30m

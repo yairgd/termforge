@@ -70,6 +70,10 @@ func main() {
 	w.desktop.Add(&demo.Window{Title: "Keys", Rect: termforge.NewRect(30, 7, 42, 11), Content: keys})
 	w.desktop.Add(&demo.Window{Title: "Layouts", Rect: termforge.NewRect(12, 12, 44, 8), Content: files})
 
+	if err := w.addLuaWindows(); err != nil {
+		panic(err)
+	}
+
 	// A tab calls BuildLayout then Draw on its content, so the desktop is hosted
 	// like any Layout; registration order is the geometry: menu row, desktop, status row.
 	w.AddRowWidget(demo.Bar{Text: " termforge │ windows demo", Style: bar}, 1)

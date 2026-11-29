@@ -1,0 +1,31 @@
+commands:
+    - :lua dlv_ext_port 1234
+    - :e /home/yair/tui/termforge/internal/demo/help_overlay.go
+    - :74
+    - :help
+    - :lua dlv_ext_port 1234
+    - ':e '
+    - :q
+    - :lua dlv_ext_port 1234
+    - ':e '
+    - :0
+    - :q!
+    - :lua dlv_ext_port 1234
+    - :e
+    - :lua dlv_ext_port 1234
+    - :wed
+    - :edwedmweodmwedmewmoewmomowedkmewdklewlkewdmklewdmklewklddwlkdsklmdlmkscdslmkdscdsdsmdcmdsmkldscmkldsklmdslklkdsclkmdslkmsdmlkdscmlkdscmlksdclkmds
+    - :q
+    - :lua dlv_ext_port 1234
+    - ':set inferior-tty '
+search:
+    - /Handle
+    - /New
+    - /help\
+    - /help
+    - /Handle
+    - /handle
+    - /hand
+    - /Draw\
+    - /Draw
+    - /help
