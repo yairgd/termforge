@@ -26,7 +26,7 @@ done
 
 # The library must not depend on its own example program.
 DEMO='github.com/yairgd/termforge/(internal/demo|cmd/demo)(/|$)'
-for pkg in $(go list ./... | grep -vE '/(internal/demo|cmd/demo)$'); do
+for pkg in $(go list ./... | grep -vE '/(internal/demo|cmd/demo|cmd/windemo)$'); do
   check "$pkg" "$DEMO" "library must not import the example"
 done
 

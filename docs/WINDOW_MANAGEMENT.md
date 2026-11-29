@@ -18,6 +18,8 @@ termforge organizes panes through a **Workspace** containing a recursive **split
 - [Horizontal and vertical splits](#horizontal-and-vertical-splits)
 - [Splitting at runtime](#splitting-at-runtime)
 - [Tab is a generic Layout container](#tab-is-a-generic-layout-container)
+- [A Layout is a window manager](#a-layout-is-a-window-manager)
+  - [The three window managers](#the-three-window-managers)
 - [Tab management](#tab-management)
 - [Command line](#command-line)
 - [Per-pane status line](#per-pane-status-line)
@@ -374,6 +376,123 @@ lay.SetLeafMark("code", leaf)
 **Do not add `Tab` or `TabWidget` methods that forward into a `Layout`.** Code needing arrangement-specific behaviour takes the layout and drives it directly. The accessor returns nil when the tab hosts a non-split layout, which is the signal that mark and slot APIs do not apply.
 
 A layout can also sit **inside a leaf**, giving two independent trees in one tab — it must implement `StatusLineDrawer` as well, since a leaf holds a `NodeWidget`. `WidgetTree.buildLayout` hands a nested layout its canvas. Focus arbitration between two trees is separate policy and is not implemented.
+
+## A Layout is a window manager
+
+A `Layout` does for its region of the screen what a window manager does for a display:
+it decides where every window goes, what it looks like, what covers what, and which window
+gets the keyboard and mouse. termforge has no separate "window manager" type. The `Layout`
+interface *is* that role, and each arrangement is one kind of window manager.
+
+| Display / window manager | termforge |
+|--------------------------|-----------|
+| the display | the `Canvas` a layout is handed (a screen region, not necessarily the whole screen) |
+| a window | a child `Widget` plus the rect the layout gave it |
+| a window's surface | the child's own canvas, cut with `c.WithRect(rect)`; it cannot paint outside it |
+| window manager | the `Layout`: `BuildLayout`, `Draw` and `HandleEvent` |
+| placing and sizing windows | `BuildLayout(c)`: computes or clamps one rect per child and stores it; paints nothing |
+| compositing, stacking order | the loop in `Draw(c)`: children are painted in order, so paint order is z-order |
+| a client painting its window | the child's own `Draw(canvas)` |
+| focus, hit-testing, drag | `HandleEvent(ev)`: keys go to the focused window, the mouse to the window under the pointer |
+
+The frame loop runs these in a fixed order, so a layout can rely on it: `BuildLayout` with
+the assigned canvas, then `Draw`. `BuildLayout` also runs on a resize, so the stored rects
+are valid for mouse hit-testing between frames.
+
+### The three window managers
+
+termforge ships three layouts. They share the contract above and differ in where the rects
+come from and how events are routed.
+
+```text
+ WidgetTree             WidgetsList              Desktop
+ tiling                 rows + floats            overlapping windows
+
+ +-----+-----------+    +------------------+     +------------------+
+ |     |           |    | tab bar          |     |░░┌─[x]─ A ──┐░░░░|
+ |  A  |     B     |    +------------------+     |░░│     ┌─[x]─ B ──┐
+ |     +-----------+    |                  |     |░░│     │        │
+ |     |     C     |    | workspace        |     |░░└─────┤        │
+ +-----+-----------+    |                  |     |░░░░░░░░░└────────┘
+                        +------------------+     +------------------+
+```
+
+**`WidgetTree`: a tiling window manager** (like i3 or dwm, or Vim's splits).
+- *Placement:* `BuildLayout` walks the split tree and derives every rect from the split ratios. The rects are rebuilt from the ratios on every pass and never written back, so shrinking the terminal and growing it again restores the layout.
+- *Stacking:* none. Windows never overlap, so paint order does not matter.
+- *Input:* it owns focus (`FocusLeft`, click to focus), separator dragging, and delivers the wheel to the pane under the pointer.
+- *Nesting:* a leaf can itself be a `Layout`, and `buildLayout` hands it its canvas.
+
+**`WidgetsList`: a panel / dock manager.** This is the `App`'s own layout for its chrome.
+- *Placement:* the rect comes from how a widget was registered. `AddRowWidget(w, n)` is a fixed band of `n` rows, `AddWidget(w)` fills what the bands leave, and `AddFloatingWidget(w, rectFn)` is placed by a callback on every pass.
+- *Stacking:* registration order. A floating widget registered last paints over the rows (the help window).
+- *Input:* it forwards events to every child. That suits chrome rows that each ignore what is not theirs, and it is the one place broadcasting is acceptable.
+
+**`Desktop`: a floating (stacking) window manager**, the Turbo Vision style. It lives in
+`internal/demo/desktop.go` and runs in `cmd/windemo`.
+- *Placement:* the rects are stored state that the user changes by dragging. `BuildLayout` only pulls them back inside the area after a resize.
+- *Stacking:* the slice order, last is on top. Clicking a window raises it.
+- *Input:* it hit-tests from the top window down. The title row starts a move, the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
+
+| | `WidgetTree` | `WidgetsList` | `Desktop` |
+|---|---|---|---|
+| Window manager type | tiling | panel / dock | floating, stacking |
+| Rects come from | split ratios | registration (`AddRowWidget`, ...) | stored state, changed by drag |
+| Windows overlap | no | floats only | yes |
+| Z-order | not applicable | registration order | slice order, raised on click |
+| Focus | one focused leaf | none | top window |
+| Events go to | focused leaf, or the leaf under the pointer for wheel | every child | top window, or the window hit |
+| On resize | rebuilt from ratios | rebuilt from registration | clamped inside the area |
+| Used for | `cmd/demo` workspace | `App` chrome | `cmd/windemo` |
+
+### How they nest
+
+Layouts are widgets, so they stack. In `cmd/demo` the frame is
+`App → WidgetsList → TabWidget → WidgetTree`, and in `cmd/windemo` it is
+`App → WidgetsList → TabWidget → Desktop`. The `App`'s `WidgetsList` is the outer window
+manager (tab bar, workspace, status bands), and the tab's layout is the inner one for the
+workspace. A leaf of a `WidgetTree` can hold another layout in turn.
+
+### Writing a fourth one
+
+A new arrangement needs only the `Layout` interface (`HandleEvent`, `Draw`,
+`BuildLayout`). The jobs split the same way:
+
+1. `BuildLayout`: decide the rects and store them. No painting.
+2. `Draw`: paint the children in stacking order, each into `c.WithRect(its rect)`.
+3. `HandleEvent`: route. Do not broadcast unless the children cannot overlap and each ignores foreign events.
+
+The overlapping-windows layout needs no library change, because it uses only the exported
+`Layout` interface, `Canvas.WithRect`, `Canvas.ChildRect` and `NewRect`:
+
+```go
+// BuildLayout: placement. Rects are state, so on resize only pull them back inside.
+func (d *Desktop) BuildLayout(c termforge.Canvas) {
+    d.area = c.Rect()
+    for _, w := range d.wins {
+        d.clamp(w)
+    }
+}
+
+// Draw: compositing. Backdrop first, then windows bottom to top.
+func (d *Desktop) Draw(c termforge.Canvas) {
+    d.bg.Draw(c)
+    for _, w := range d.wins {
+        wc := c.WithRect(w.Rect)
+        wc.Fill(' ', style)            // opaque: hides what is underneath
+        drawFrame(wc, w.Title)
+        w.Content.Draw(c.WithRect(wc.ChildRect(1, 1, wc.W()-2, wc.H()-2)))
+    }
+}
+```
+
+It is hosted like any other layout, as the content of a tab:
+
+```go
+app.AddWidget(termforge.NewTabWidget("desktop", desktop))
+```
+
+Run it with `task run:windemo`; see [DEMO.md](DEMO.md#second-demo-overlapping-windows).
 
 ## Tab management
 

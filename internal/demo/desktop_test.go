@@ -1,0 +1,125 @@
+package demo
+
+import (
+	"strings"
+	"testing"
+
+	tcell "github.com/gdamore/tcell/v2"
+
+	"github.com/yairgd/termforge"
+)
+
+// keyProbe records the keys it receives.
+type keyProbe struct{ keys int }
+
+func (p *keyProbe) HandleEvent(ev tcell.Event) {
+	if _, ok := ev.(*tcell.EventKey); ok {
+		p.keys++
+	}
+}
+func (p *keyProbe) Draw(c termforge.Canvas) { c.Fill('.', tcell.StyleDefault) }
+
+func mouse(d *Desktop, x, y int, b tcell.ButtonMask) {
+	d.HandleEvent(tcell.NewEventMouse(x, y, b, 0))
+}
+
+// testDesktop is two overlapping windows on a 60x20 area; "b" is on top.
+func testDesktop() (*Desktop, *keyProbe, *keyProbe, termforge.Canvas, *termforge.Grid) {
+	g, c := newTestCanvas(60, 20)
+	a, b := &keyProbe{}, &keyProbe{}
+	d := NewDesktop()
+	d.BuildLayout(c)
+	d.Add(&Window{Title: "a", Rect: termforge.NewRect(2, 2, 20, 8), Content: a})
+	d.Add(&Window{Title: "b", Rect: termforge.NewRect(10, 5, 20, 8), Content: b})
+	return d, a, b, c, g
+}
+
+func TestDesktopTopWindowPaintsOverLower(t *testing.T) {
+	d, _, _, c, g := testDesktop()
+	d.Draw(c)
+	// (12,6) is inside both windows; the top one has the double frame corner at (10,5).
+	if r := g.Cells[10][5].Rune; r != '╔' {
+		t.Fatalf("top window corner = %q, want ╔", r)
+	}
+	if r := g.Cells[2][2].Rune; r != '┌' {
+		t.Fatalf("lower window corner = %q, want ┌", r)
+	}
+	// Backdrop shows where no window is.
+	if r := g.Cells[50][15].Rune; r != '░' {
+		t.Fatalf("backdrop = %q, want ░", r)
+	}
+	if got := rowText(g, 5, 60); !strings.Contains(got, " b ") {
+		t.Fatalf("title missing: %q", got)
+	}
+}
+
+func TestDesktopClickRaisesLowerWindow(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	d.Draw(c)
+	mouse(d, 4, 3, tcell.ButtonPrimary) // inside "a" only
+	mouse(d, 4, 3, tcell.ButtonNone)
+	if d.Top().Title != "a" {
+		t.Fatalf("top = %q, want a", d.Top().Title)
+	}
+}
+
+func TestDesktopDragTitleMovesAndClamps(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	d.Draw(c)
+	mouse(d, 15, 5, tcell.ButtonPrimary) // title row of "b", grab offset 5
+	mouse(d, 25, 8, tcell.ButtonPrimary)
+	if r := d.Top().Rect; r.X() != 20 || r.Y() != 8 {
+		t.Fatalf("moved to (%d,%d), want (20,8)", r.X(), r.Y())
+	}
+	mouse(d, 200, 8, tcell.ButtonPrimary) // far right: stays inside the area
+	mouse(d, 200, 8, tcell.ButtonNone)
+	if r := d.Top().Rect; r.Right() != 60 {
+		t.Fatalf("right edge = %d, want clamped to 60", r.Right())
+	}
+}
+
+func TestDesktopResizeCorner(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	d.Draw(c)
+	mouse(d, 29, 12, tcell.ButtonPrimary) // ◢ of "b"
+	mouse(d, 39, 15, tcell.ButtonPrimary)
+	mouse(d, 39, 15, tcell.ButtonNone)
+	if r := d.Top().Rect; r.W() != 30 || r.H() != 11 {
+		t.Fatalf("size = %dx%d, want 30x11", r.W(), r.H())
+	}
+}
+
+func TestDesktopCloseBox(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	d.Draw(c)
+	mouse(d, 12, 5, tcell.ButtonPrimary) // [x] of "b"
+	mouse(d, 12, 5, tcell.ButtonNone)
+	if len(d.Windows()) != 1 || d.Top().Title != "a" {
+		t.Fatalf("windows = %d, top %q; want only a", len(d.Windows()), d.Top().Title)
+	}
+}
+
+func TestDesktopKeysReachOnlyTopWindow(t *testing.T) {
+	d, a, b, c, _ := testDesktop()
+	d.Draw(c)
+	d.HandleEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
+	if a.keys != 0 || b.keys != 1 {
+		t.Fatalf("keys a=%d b=%d, want 0 and 1", a.keys, b.keys)
+	}
+	d.HandleEvent(tcell.NewEventKey(tcell.KeyF6, 0, 0)) // cycle: a comes forward
+	d.HandleEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))
+	if a.keys != 1 || b.keys != 1 {
+		t.Fatalf("after F6 keys a=%d b=%d, want 1 and 1", a.keys, b.keys)
+	}
+}
+
+func TestDesktopResizeKeepsWindowsInside(t *testing.T) {
+	d, _, _, _, _ := testDesktop()
+	_, small := newTestCanvas(30, 10)
+	d.BuildLayout(small)
+	for _, w := range d.Windows() {
+		if w.Rect.Right() > 30 || w.Rect.Bottom() > 10 {
+			t.Fatalf("%q at %+v escapes a 30x10 area", w.Title, w.Rect)
+		}
+	}
+}

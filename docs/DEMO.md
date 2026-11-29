@@ -24,6 +24,7 @@ eleven commands, and a help window.
 - [Source map](#source-map)
 - [How it is wired](#how-it-is-wired)
 - [Patterns worth copying](#patterns-worth-copying)
+- [Second demo: overlapping windows](#second-demo-overlapping-windows)
 
 ---
 
@@ -263,6 +264,54 @@ field, so `DemoApp.Layout()` type-asserts the active tab's `Layout` to `*WidgetT
 every command goes through it. Nothing has to be updated when a tab is switched in, and a
 tab hosting some other `Layout` later would show up as a nil return rather than a stale
 pointer to the tree it replaced.
+
+---
+
+## Second demo: overlapping windows
+
+`cmd/windemo` shows the same framework with a different window arrangement: movable,
+overlapping, framed windows over a `░` backdrop, in the Turbo Vision style.
+
+```bash
+task run:windemo
+```
+
+| Input | Effect |
+|-------|--------|
+| click a window | raise it to the top |
+| drag the title row | move it (kept inside the screen) |
+| drag the `◢` corner | resize it |
+| click `[x]` | close it |
+| `F6` | send the top window to the back |
+| wheel | scroll the window under the pointer |
+| `Ctrl-Q` | quit |
+
+The arrangement is `demo.Desktop` in `internal/demo/desktop.go`, a `termforge.Layout`
+hosted in a tab exactly as the split tree is in `cmd/demo`. See
+[A Layout is a window manager](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager) for how it
+compares with the other two layouts.
+
+The app is made of these files:
+
+| File | Contents |
+|------|----------|
+| `cmd/windemo/main.go` | `main`: menu row, the desktop in a tab, status row, three sample windows, `Ctrl-Q` |
+| `internal/demo/desktop.go` | `Desktop` (the layout), `Window`, `Backdrop`, `Bar` |
+| `internal/demo/desktop_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
+| `internal/demo/scroll_pane.go` | `ScrollPane`, the text inside each window (shared with `cmd/demo`) |
+
+It adds nothing to the library. These existing files in the root `termforge` package do the rest:
+
+| File | Role here |
+|------|-----------|
+| `app.go` | the frame loop, event polling, and the chrome list |
+| `widgets_list.go` | `WidgetsList`: stacks the menu row, the workspace and the status row |
+| `tab.go` | `TabWidget`: calls `BuildLayout` then `Draw` on the desktop |
+| `layout.go`, `widget.go` | the `Layout` and `Widget` interfaces the desktop implements |
+| `canvas.go`, `rect.go`, `grid.go` | drawing and geometry: `WithRect`, `ChildRect`, `NewRect`, `Fill`, `Print` |
+| `scroll_document.go` | the text view behind `ScrollPane` |
+
+`WidgetTree` is not used by this app.
 
 ---
 

@@ -22,6 +22,7 @@ tasks:
       - go build ./...
       - mkdir -p {{.BIN_DIR}}
       - go build -o {{.BIN_DIR}}/demo ./cmd/demo
+      - go build -o {{.BIN_DIR}}/windemo ./cmd/windemo
 
   build:lua:
     desc: Build everything with the optional Lua tab (needs a C compiler)
@@ -45,6 +46,11 @@ tasks:
     desc: Run the demo application
     cmds:
       - go run ./cmd/demo
+
+  run:windemo:
+    desc: Run the overlapping-windows demo
+    cmds:
+      - go run ./cmd/windemo
 
   test:
     desc: Run all tests
