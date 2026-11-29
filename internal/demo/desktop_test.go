@@ -3,6 +3,7 @@ package demo
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tcell "github.com/gdamore/tcell/v2"
 
@@ -121,5 +122,55 @@ func TestDesktopResizeKeepsWindowsInside(t *testing.T) {
 		if w.Rect.Right() > 30 || w.Rect.Bottom() > 10 {
 			t.Fatalf("%q at %+v escapes a 30x10 area", w.Title, w.Rect)
 		}
+	}
+}
+
+func TestDesktopDoubleClickTitleZoomsAndRestores(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	now := time.Unix(100, 0)
+	d.now = func() time.Time { return now }
+	d.Draw(c)
+	orig := d.Top().Rect
+
+	click := func() {
+		mouse(d, 20, 5, tcell.ButtonPrimary) // title row of "b"
+		mouse(d, 20, 5, tcell.ButtonNone)
+		now = now.Add(100 * time.Millisecond)
+	}
+	click()
+	click()
+	if r := d.Top().Rect; r != d.area {
+		t.Fatalf("zoomed rect = %+v, want the whole area %+v", r, d.area)
+	}
+	// A zoomed window follows a resize of the screen.
+	_, small := newTestCanvas(40, 12)
+	d.BuildLayout(small)
+	if r := d.Top().Rect; r != d.area || r.W() != 40 {
+		t.Fatalf("zoomed rect after resize = %+v, want %+v", r, d.area)
+	}
+	d.BuildLayout(c)
+	// Zoomed, the title row is y=0 of the area.
+	mouse(d, 20, 0, tcell.ButtonPrimary)
+	mouse(d, 20, 0, tcell.ButtonNone)
+	mouse(d, 20, 0, tcell.ButtonPrimary)
+	mouse(d, 20, 0, tcell.ButtonNone)
+	if r := d.Top().Rect; r != orig {
+		t.Fatalf("restored rect = %+v, want %+v", r, orig)
+	}
+}
+
+func TestDesktopSlowSecondClickDoesNotZoom(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	now := time.Unix(100, 0)
+	d.now = func() time.Time { return now }
+	d.Draw(c)
+	orig := d.Top().Rect
+	mouse(d, 20, 5, tcell.ButtonPrimary)
+	mouse(d, 20, 5, tcell.ButtonNone)
+	now = now.Add(2 * time.Second)
+	mouse(d, 20, 5, tcell.ButtonPrimary)
+	mouse(d, 20, 5, tcell.ButtonNone)
+	if r := d.Top().Rect; r != orig {
+		t.Fatalf("rect = %+v, want unchanged %+v", r, orig)
 	}
 }

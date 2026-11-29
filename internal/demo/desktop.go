@@ -1,6 +1,8 @@
 package demo
 
 import (
+	"time"
+
 	tcell "github.com/gdamore/tcell/v2"
 
 	"github.com/yairgd/termforge"
@@ -15,7 +17,14 @@ type Desktop struct {
 	wins []*Window // bottom to top; the last one is focused
 	area termforge.Rect
 	drag dragState
+	// A second press on the same title within doubleClick zooms the window;
+	// the terminal reports no double-click, so the desktop times it.
+	lastTitle   *Window
+	lastTitleAt time.Time
+	now         func() time.Time
 }
+
+const doubleClick = 400 * time.Millisecond
 
 var _ termforge.Layout = (*Desktop)(nil)
 
@@ -24,6 +33,9 @@ type Window struct {
 	Title   string
 	Rect    termforge.Rect // screen coordinates, kept inside the desktop area
 	Content termforge.Widget
+
+	zoomed  bool
+	restore termforge.Rect // Rect before zooming
 }
 
 type dragKind int
@@ -54,7 +66,7 @@ var (
 
 // NewDesktop builds an empty desktop painted over a ░ backdrop.
 func NewDesktop() *Desktop {
-	return &Desktop{bg: Backdrop{}}
+	return &Desktop{bg: Backdrop{}, now: time.Now}
 }
 
 // Add puts a window on top and focuses it.
@@ -79,6 +91,10 @@ func (d *Desktop) Top() *Window {
 func (d *Desktop) BuildLayout(c termforge.Canvas) {
 	d.area = c.Rect()
 	for _, w := range d.wins {
+		if w.zoomed {
+			w.Rect = d.area // a zoomed window follows the screen size
+			continue
+		}
 		d.clamp(w)
 	}
 }
@@ -176,6 +192,8 @@ func (d *Desktop) press(e *tcell.EventMouse, x, y int) {
 	switch {
 	case y == r.Y() && x >= r.X()+2 && x < r.X()+5:
 		d.remove(w) // the [x] box
+	case y == r.Y() && d.doubleClicked(w):
+		d.toggleZoom(w)
 	case y == r.Y():
 		d.drag = dragState{kind: dragMove, win: w, dx: x - r.X()}
 	case y == r.Bottom()-1 && x == r.Right()-1:
@@ -203,6 +221,29 @@ func (d *Desktop) motion(e *tcell.EventMouse, x, y int) {
 			w.Content.HandleEvent(e)
 		}
 	}
+}
+
+// doubleClicked records a title press and reports whether it is the second
+// one on w within doubleClick.
+func (d *Desktop) doubleClicked(w *Window) bool {
+	t := d.now()
+	double := d.lastTitle == w && t.Sub(d.lastTitleAt) < doubleClick
+	d.lastTitle, d.lastTitleAt = w, t
+	if double {
+		d.lastTitle = nil // a third press starts a new pair
+	}
+	return double
+}
+
+// toggleZoom fills the desktop area with w, or puts it back.
+func (d *Desktop) toggleZoom(w *Window) {
+	if w.zoomed {
+		w.Rect, w.zoomed = w.restore, false
+		d.clamp(w)
+		return
+	}
+	w.restore, w.zoomed = w.Rect, true
+	w.Rect = d.area
 }
 
 // hit returns the topmost window containing the point.

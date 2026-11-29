@@ -432,7 +432,7 @@ come from and how events are routed.
 `internal/demo/desktop.go` and runs in `cmd/windemo`.
 - *Placement:* the rects are stored state that the user changes by dragging. `BuildLayout` only pulls them back inside the area after a resize.
 - *Stacking:* the slice order, last is on top. Clicking a window raises it.
-- *Input:* it hit-tests from the top window down. The title row starts a move, the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
+- *Input:* it hit-tests from the top window down. The title row starts a move (a double-click zooms the window to the full area and back), the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
 
 | | `WidgetTree` | `WidgetsList` | `Desktop` |
 |---|---|---|---|

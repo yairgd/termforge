@@ -280,6 +280,7 @@ task run:windemo
 |-------|--------|
 | click a window | raise it to the top |
 | drag the title row | move it (kept inside the screen) |
+| double-click the title row | zoom it to the full desktop; again to restore |
 | drag the `◢` corner | resize it |
 | click `[x]` | close it |
 | `F6` | send the top window to the back |

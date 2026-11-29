@@ -53,6 +53,7 @@ func main() {
 	keys := demo.NewScrollPane("keys",
 		"click      raise a window",
 		"drag title move it",
+		"2x title   zoom / restore",
 		"drag ◢    resize it",
 		"[x]        close it",
 		"F6         next window",
