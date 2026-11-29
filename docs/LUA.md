@@ -32,6 +32,7 @@ needs no C toolchain, and projects that only use the framework are unaffected.
 task build:lua   # go build -tags lua ./...  and the demo with its Lua tab
 task run:lua     # run the demo with the Lua tab
 task test:lua    # vet + test including the Lua package
+task run:windemo:lua   # the windows demo with a Lua window and an About Lua window
 ```
 
 An application that embeds Lua builds with `-tags lua` itself. No library has to be

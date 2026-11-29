@@ -287,6 +287,22 @@ task run:windemo
 | wheel | scroll the window under the pointer |
 | `Ctrl-Q` | quit |
 
+### Lua windows (opt-in)
+
+Built with the `lua` tag, the desktop also opens two windows on top of the others
+(needs a C compiler; see [Embedded Lua](LUA.md)):
+
+```bash
+task run:windemo:lua
+```
+
+| Window | Contents |
+|--------|----------|
+| Lua | a `WidgetTree` with two tiles: the LED matrix on top, the Lua console in the bottom third. The `mat` library draws on the matrix; `help()` lists it. |
+| About Lua | what the embedded Lua is, and the files involved |
+
+Without the tag these windows are not built, so the default demo needs no C compiler.
+
 The arrangement is `demo.Desktop` in `internal/demo/desktop.go`, a `termforge.Layout`
 hosted in a tab exactly as the split tree is in `cmd/demo`. See
 [A Layout is a window manager](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager) for how it
@@ -297,6 +313,7 @@ The app is made of these files:
 | File | Contents |
 |------|----------|
 | `cmd/windemo/main.go` | `main`: menu row, the desktop in a tab, status row, three sample windows, `Ctrl-Q` |
+| `cmd/windemo/lua_on.go` | with `-tags lua`: the Lua and About Lua windows (`lua_off.go` is the empty stub) |
 | `internal/demo/desktop.go` | `Desktop` (the layout), `Window`, `Backdrop`, `Bar` |
 | `internal/demo/desktop_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
 | `internal/demo/scroll_pane.go` | `ScrollPane`, the text inside each window (shared with `cmd/demo`) |
@@ -312,7 +329,7 @@ It adds nothing to the library. These existing files in the root `termforge` pac
 | `canvas.go`, `rect.go`, `grid.go` | drawing and geometry: `WithRect`, `ChildRect`, `NewRect`, `Fill`, `Print` |
 | `scroll_document.go` | the text view behind `ScrollPane` |
 
-`WidgetTree` is not used by this app.
+`WidgetTree` is used only inside the Lua window, to split the matrix from the console.
 
 ---
 

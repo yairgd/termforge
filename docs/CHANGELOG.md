@@ -15,6 +15,8 @@ Release history for termforge. Each version is a Go module release, resolvable w
 
 `cmd/windemo` (`task run:windemo`) is a Turbo Vision-style desktop: overlapping windows over a backdrop, with raise, drag, resize and close. It is a third `Layout` next to `WidgetTree` and `WidgetsList`, built in `internal/demo` with no library change. See [Window Management](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager).
 
+With `-tags lua` (`task run:windemo:lua`) it also opens a Lua window (LED matrix over the Lua console in a two-tile split) and an About Lua window.
+
 ### `ptyx.FromMaster`
 
 `ptyx.FromMaster(master *os.File)` builds a `TTY` around a PTY master this process did not
