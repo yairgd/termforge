@@ -37,6 +37,10 @@ type TabWidget struct {
 
 	tabs   []Tab
 	active int
+
+	// OnSwitch runs after the active tab changed, whatever caused it (bar click,
+	// gt/gT, :b). It may run before the caller moves focus inside the new tab.
+	OnSwitch func(i int)
 }
 
 //
@@ -113,6 +117,9 @@ func (t *TabWidget) SetActive(i int) bool {
 		return false
 	}
 	t.active = i
+	if t.OnSwitch != nil {
+		t.OnSwitch(i)
+	}
 	return true
 }
 

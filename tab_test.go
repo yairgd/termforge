@@ -82,27 +82,59 @@ func TestOnlyTheActiveTabDrawsAndHandlesEvents(t *testing.T) {
 	}
 }
 
-func TestTabBarHitTestMatchesLabels(t *testing.T) {
+func press(x, y int) tcell.Event   { return tcell.NewEventMouse(x, y, tcell.ButtonPrimary, 0) }
+func release(x, y int) tcell.Event { return tcell.NewEventMouse(x, y, tcell.ButtonNone, 0) }
+
+func TestTabBarClickSwitchesTabs(t *testing.T) {
 	tabs, _, _ := twoTabs()
 	bar := NewTabBarWidget(tabs)
+	switched := []int{}
+	tabs.OnSwitch = func(i int) { switched = append(switched, i) }
+	bar.Draw(NewCanvas(NewGrid(30, 3)).WithRect(NewRect(0, 0, 30, 1)))
 
 	// Labels are " 1 panes " (9 cols) then " 2 columns " (11 cols).
 	cases := []struct {
-		localX int
-		want   int
+		x      int
+		active int
 	}{
-		{-1, -1},
-		{0, 0},
-		{8, 0},
+		{20, 0}, // empty run after the last label
 		{9, 1},
+		{8, 0},
 		{19, 1},
-		{20, -1}, // empty run after the last label
-		{500, -1},
 	}
 	for _, tc := range cases {
-		if got := bar.TabAt(tc.localX); got != tc.want {
-			t.Errorf("TabAt(%d) = %d, want %d", tc.localX, got, tc.want)
+		bar.HandleEvent(press(tc.x, 0))
+		bar.HandleEvent(release(tc.x, 0))
+		if got := tabs.ActiveIndex(); got != tc.active {
+			t.Errorf("click at %d: active = %d, want %d", tc.x, got, tc.active)
 		}
+	}
+	if want := []int{1, 0, 1}; len(switched) != 3 || switched[0] != want[0] || switched[1] != want[1] || switched[2] != want[2] {
+		t.Errorf("OnSwitch calls = %v, want %v", switched, want)
+	}
+}
+
+func TestTabSwitchHookRunsOnEverySwitchPath(t *testing.T) {
+	tabs, _, _ := twoTabs()
+	n := 0
+	tabs.OnSwitch = func(int) { n++ }
+	tabs.SetActive(0) // already active: no switch
+	tabs.NextTab()
+	tabs.PrevTab()
+	if n != 2 {
+		t.Fatalf("OnSwitch ran %d times, want 2", n)
+	}
+}
+
+// A bar that shrinks must not leave a clickable label past its right edge.
+func TestTabBarTruncatedLabelCannotBeClicked(t *testing.T) {
+	tabs, _, _ := twoTabs()
+	bar := NewTabBarWidget(tabs)
+	bar.Draw(NewCanvas(NewGrid(30, 3)).WithRect(NewRect(0, 0, 30, 1)))
+	bar.Draw(NewCanvas(NewGrid(30, 3)).WithRect(NewRect(0, 0, 8, 1))) // second label is off screen
+	bar.HandleEvent(press(9, 0))
+	if tabs.ActiveIndex() != 0 {
+		t.Fatal("a click past the shrunk bar switched tabs")
 	}
 }
 

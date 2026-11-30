@@ -146,7 +146,7 @@ classDiagram
 | `InputLine` | Single-line editor + readline history |
 | `ConsolePane` | Line-based REPL — scrollback + walking prompt + `InputLine` |
 | `Viewport` | Scrollable line view over a `platform.Buffer` |
-| `TableWidget` | Columnar list: `RectViewport`, selection, `/search`, copy |
+| `TableWidget` | Columnar list: `RectViewport`, selection, `/search`, copy; `OnRowClick` runs once per press on a row |
 | `LoggerWidget` | Log pane over a `platform.Sink` |
 | `CmdWidget` | Vim-style `:` / `/` command line |
 | `TabWidget` | Tab container, one `TileLayout` per tab |
@@ -227,7 +227,7 @@ func (w *TileLayout) Split(dir SplitDir, newWidget Widget)
 
 **Design decision:** splits always occur at the **focused** pane. This matches user expectation (split the pane I'm looking at) and avoids a separate "target pane" selection step in the common case.
 
-Implementation: `node.go`, `widget_tree.go`.
+Implementation: `node.go`, `tile_layout.go`.
 
 ---
 
@@ -279,7 +279,7 @@ The gutter column/row is where `DrawVerticalLocal` / `DrawHorizontalLocal` write
 
 Each tab owns its content as a `Layout`, which is a `TileLayout` in practice. `TabWidget.Draw` calls `BuildLayout` then `Draw` on the active tab only, so an inactive tab costs nothing per frame and keeps the geometry it had when it was last on screen.
 
-Implementation: `widget_tree.go` (`buildLayout`), `tab.go`.
+Implementation: `tile_layout.go` (`buildLayout`), `tab.go`.
 
 ---
 
@@ -596,7 +596,7 @@ These ship with termforge. Application panes are built by embedding them or `Bas
 | `LoggerWidget` | `logger_widget.go` | Log pane — `platform.Sink`, scroll/clear, shared Viewport clipboard |
 | `CmdWidget` | `cmd_widget.go` | Vim-style `:` / `/` cmdline mux (`CmdKindCommand` / `CmdKindSearch`), Tab completion, execute / search callbacks |
 | `TabWidget` | `tab.go` | Tab container forwarding to the active tab's `Layout` |
-| `TabBarWidget` | `tab_bar.go` | Tab titles as a chrome row; `TabAt` maps a click column to a tab |
+| `TabBarWidget` | `tab_bar.go` | Tab titles as a chrome row, one `Label` per tab; a click switches the tab |
 | `BaseWidget` | `base_widget.go` | Shared pane helpers: `PaneName`, event channel, default status line |
 
 Widget hierarchy target:

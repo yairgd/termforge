@@ -157,7 +157,7 @@ with the tab that holds it, so naming a pane in the other tab switches to it fir
 
 | Pointer | Action |
 |---------|--------|
-| Click a tab title | Switch to that tab (`TabBarWidget.TabAt`) |
+| Click a tab title | Switch to that tab (`TabBarWidget`, routed by `RowLayout.HandleRowMouse`) |
 | Click a pane | Focus it (`TileLayout.FocusAt`) |
 | Drag a separator | Resize the two adjacent panes only |
 | Wheel | Scroll the pane under the pointer, focused or not |
@@ -303,7 +303,7 @@ task run:windemo:lua
 
 Without the tag these windows are not built, so the default demo needs no C compiler.
 
-The arrangement is `demo.DesktopLayout` in `internal/demo/desktop.go`, a `termforge.Layout`
+The arrangement is `demo.DesktopLayout` in `internal/demo/desktop_layout.go`, a `termforge.Layout`
 hosted in a tab exactly as the split tree is in `cmd/demo`. See
 [A Layout is a window manager](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager) for how it
 compares with the other two layouts.
@@ -314,8 +314,8 @@ The app is made of these files:
 |------|----------|
 | `cmd/windemo/main.go` | `main`: menu row, the desktop in a tab, status row, three sample windows, `Ctrl-Q` |
 | `cmd/windemo/lua_on.go` | with `-tags lua`: the Lua and About Lua windows (`lua_off.go` is the empty stub) |
-| `internal/demo/desktop.go` | `DesktopLayout` (the layout), `Window`, `Backdrop`, `Bar` |
-| `internal/demo/desktop_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
+| `internal/demo/desktop_layout.go` | `DesktopLayout` (the layout), `Window`, `Backdrop`, `Bar` |
+| `internal/demo/desktop_layout_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
 | `internal/demo/scroll_pane.go` | `ScrollPane`, the text inside each window (shared with `cmd/demo`) |
 
 It adds nothing to the library. These existing files in the root `termforge` package do the rest:
@@ -323,7 +323,7 @@ It adds nothing to the library. These existing files in the root `termforge` pac
 | File | Role here |
 |------|-----------|
 | `app.go` | the frame loop, event polling, and the chrome list |
-| `widgets_list.go` | `RowLayout`: stacks the menu row, the workspace and the status row |
+| `row_layout.go` | `RowLayout`: stacks the menu row, the workspace and the status row |
 | `tab.go` | `TabWidget`: calls `BuildLayout` then `Draw` on the desktop |
 | `layout.go`, `widget.go` | the `Layout` and `Widget` interfaces the desktop implements |
 | `canvas.go`, `rect.go`, `grid.go` | drawing and geometry: `WithRect`, `ChildRect`, `NewRect`, `Fill`, `Print` |

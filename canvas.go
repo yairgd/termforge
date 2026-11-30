@@ -65,6 +65,15 @@ func (c Canvas) WithOrigin(p Point) Canvas {
 	return c
 }
 
+// visibleRect is the part of the canvas rect that is on screen (empty when it is
+// clipped away), so a hit test never matches a scrolled-out or truncated widget.
+func (c Canvas) visibleRect() Rect {
+	if c.hasClip {
+		return intersectRect(c.clip, c.rect)
+	}
+	return c.rect
+}
+
 func intersectRect(a, b Rect) Rect {
 	x, y := max(a.x, b.x), max(a.y, b.y)
 	r, bt := min(a.Right(), b.Right()), min(a.Bottom(), b.Bottom())

@@ -70,3 +70,33 @@ func TestTableWidgetHitCell(t *testing.T) {
 		t.Fatalf("HitCell=%d,%d,%d ok=%v", row, col, off, ok)
 	}
 }
+
+// OnRowClick runs once per press, with the row already selected; a drag with the button held
+// does not run it again, and the next press does.
+func TestTableWidgetOnRowClickOncePerPress(t *testing.T) {
+	w := NewTableWidget(platform.NewAppContext())
+	w.Table().SetShowHeader(false)
+	w.Table().AddColumn("A")
+	w.SetFill(func(t *Table) { t.AddRow("x"); t.AddRow("y"); t.AddRow("z") })
+	w.Draw(NewCanvas(NewGrid(20, 5)).WithRect(NewRect(0, 0, 20, 5)))
+
+	var clicked, selectedAtClick []int
+	w.OnRowClick = func(row int) {
+		clicked = append(clicked, row)
+		selectedAtClick = append(selectedAtClick, w.SelectedRow())
+	}
+	send := func(y int, b tcell.ButtonMask) { w.HandleEvent(tcell.NewEventMouse(1, y, b, 0)) }
+
+	send(1, tcell.ButtonPrimary) // press on row 1
+	send(2, tcell.ButtonPrimary) // drag to row 2: no new click
+	send(2, tcell.ButtonNone)    // release
+	send(4, tcell.ButtonPrimary) // press below the rows: not a row
+	send(4, tcell.ButtonNone)
+	send(0, tcell.ButtonPrimary) // press on row 0
+	if len(clicked) != 2 || clicked[0] != 1 || clicked[1] != 0 {
+		t.Fatalf("clicked %v, want [1 0]", clicked)
+	}
+	if selectedAtClick[0] != 1 {
+		t.Fatalf("row was not selected before the hook: %v", selectedAtClick)
+	}
+}

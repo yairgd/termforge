@@ -94,3 +94,43 @@ func TestRowLayoutDrawsIntoAssignedRect(t *testing.T) {
 		t.Errorf("cmdline drawn into %v, want 0,9 40x1", cmd.drawn)
 	}
 }
+
+type mouseRecorder struct{ got []tcell.ButtonMask }
+
+func (w *mouseRecorder) HandleEvent(ev tcell.Event) {
+	if m, ok := ev.(*tcell.EventMouse); ok {
+		w.got = append(w.got, m.Buttons())
+	}
+}
+func (w *mouseRecorder) Draw(Canvas) {}
+
+func TestRowLayoutCapturesClick(t *testing.T) {
+	fill, bar := &mouseRecorder{}, &mouseRecorder{}
+	var l RowLayout
+	l.AddRowWidget(bar, 1)
+	l.AddWidget(fill)
+	l.BuildLayout(Canvas{rect: NewRect(0, 0, 20, 5)}) // bar is row 0
+
+	if l.HandleRowMouse(tcell.NewEventMouse(3, 2, tcell.ButtonPrimary, 0)) {
+		t.Fatal("a press in the fill area was taken")
+	}
+	// A drag that began in the fill area and crosses the bar is not stolen.
+	if l.HandleRowMouse(tcell.NewEventMouse(3, 0, tcell.ButtonPrimary, 0)) {
+		t.Fatal("a drag started elsewhere was taken")
+	}
+	l.HandleRowMouse(tcell.NewEventMouse(3, 0, tcell.ButtonNone, 0))
+
+	// A press in the bar, then its drag and release, all go to the bar.
+	for _, b := range []tcell.ButtonMask{tcell.ButtonPrimary, tcell.ButtonPrimary, tcell.ButtonNone} {
+		if !l.HandleRowMouse(tcell.NewEventMouse(3, 0, b, 0)) {
+			t.Fatal("click in the bar was not taken")
+		}
+	}
+	if len(bar.got) != 3 || len(fill.got) != 0 {
+		t.Fatalf("bar got %d events, fill %d; want 3, 0", len(bar.got), len(fill.got))
+	}
+	// The release ended the click: a move over the bar goes back to the host.
+	if l.HandleRowMouse(tcell.NewEventMouse(3, 0, tcell.ButtonNone, 0)) {
+		t.Fatal("a move after the release was taken")
+	}
+}

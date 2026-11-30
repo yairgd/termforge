@@ -16,8 +16,18 @@ import "github.com/gdamore/tcell/v2"
 //
 // Widgets are drawn in registration order, so a floating widget registered last
 // paints over the rows.
+//
+// Mouse routing: fixed rows (AddRowWidget) get their clicks from HandleRowMouse,
+// which the App calls before the host. The fill widget and floating widgets are
+// routed by the host.
 type RowLayout struct {
 	widgets []widgetNode
+	// mouseOwner is the fixed row a press started in; it gets the drag and the
+	// release too (routing, not click detection: that is Label.down).
+	mouseOwner Widget
+	// held is whether the primary button was down at the previous mouse event, to
+	// tell a new press from a drag that began elsewhere and crosses a row.
+	held bool
 }
 
 var _ Layout = (*RowLayout)(nil)
@@ -103,6 +113,32 @@ func (l *RowLayout) HandleEvent(ev tcell.Event) {
 	for _, n := range l.widgets {
 		n.widget.HandleEvent(ev)
 	}
+}
+
+// HandleRowMouse gives a press inside a fixed row to that row, and the drag and
+// release after it, so the row sees whole clicks. It reports whether a row took
+// the event; presses elsewhere, moves and wheel go back to the caller.
+func (l *RowLayout) HandleRowMouse(e *tcell.EventMouse) bool {
+	primary := e.Buttons()&tcell.ButtonPrimary != 0
+	press := primary && !l.held
+	l.held = primary
+	if l.mouseOwner == nil && press {
+		x, y := e.Position()
+		for _, n := range l.widgets {
+			if n.rows > 0 && n.rect.Contains(x, y) {
+				l.mouseOwner = n.widget
+				break
+			}
+		}
+	}
+	if l.mouseOwner == nil {
+		return false
+	}
+	l.mouseOwner.HandleEvent(e)
+	if !primary {
+		l.mouseOwner = nil // any non-primary event ends the click, even a lost release
+	}
+	return true
 }
 
 // Rect returns the rect the last BuildLayout gave w, or the zero Rect when w is

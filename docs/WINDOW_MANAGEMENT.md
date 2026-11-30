@@ -281,7 +281,7 @@ graph TB
 | `Vertical` | Left \| Right | Left | Vertical line (`│`) |
 | `Horizontal` | Top / Bottom | Top | Horizontal line (`─`) |
 
-Layout algorithm (`widget_tree.go`):
+Layout algorithm (`tile_layout.go`):
 
 1. Compute first-child size from the split node's **`Ratio`**, clamped to `minPaneCells`.
 2. Reserve 1 cell for the separator.
@@ -429,7 +429,7 @@ come from and how events are routed.
 - *Input:* it forwards events to every child. That suits chrome rows that each ignore what is not theirs, and it is the one place broadcasting is acceptable.
 
 **`DesktopLayout`: a floating (stacking) window manager**, the Turbo Vision style. It lives in
-`internal/demo/desktop.go` and runs in `cmd/windemo`.
+`internal/demo/desktop_layout.go` and runs in `cmd/windemo`.
 - *Placement:* the rects are stored state that the user changes by dragging. `BuildLayout` only pulls them back inside the area after a resize.
 - *Stacking:* the slice order, last is on top. Clicking a window raises it.
 - *Input:* it hit-tests from the top window down. The title row starts a move (a double-click zooms the window to the full area and back), the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
@@ -553,18 +553,11 @@ a.AddRowWidget(a.tabBar, 1)
 a.AddWidget(a.tab)
 ```
 
-It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Like other chrome it does not route its own input — `RowLayout.HandleEvent` broadcasts without geometry — so the host hit-tests it:
+It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Each title is a `Label`, and the App routes a press on a fixed chrome row (`AddRowWidget`) to that row before the host's `HandleMouse` sees it (`RowLayout.HandleRowMouse`), so the host has no tab-bar code. The bar forwards the event to its labels, and the label under the pointer switches the tab. A click on the bare part of the bar does nothing.
 
-```go
-if r := a.WidgetRect(a.tabBar); r.Contains(x, y) {
-    if i := a.tabBar.TabAt(x - r.X()); a.tab.SetActive(i) {
-        a.RequestFrame()
-    }
-    return
-}
-```
+`TabWidget.OnSwitch` runs after any switch (bar click, `gt` / `gT`, `:b`), so a host that must react, for example to re-sync its mode, sets one hook instead of calling its sync code after each path. It may run before the caller moves focus inside the new tab.
 
-`TabAt` returns `-1` for the empty run past the last label, and `SetActive` ignores it, so a click on the bare part of the bar does nothing instead of falling through to a pane.
+To find where a click went: `RowLayout.HandleRowMouse` (did a chrome row take it), then `Label.HandleEvent` (which label fired), then `TabWidget.SetActive` (the switch and `OnSwitch`).
 
 Since the split tree is per tab, an application holding a `*TileLayout` in a field would go stale the moment a tab is switched in. Take the active tree from the one accessor that narrows the interface instead:
 
@@ -635,7 +628,7 @@ Panes set a display name via `BaseWidget.PaneName` (e.g. `"Code"`, `"Log"`) or o
 | Double-click on the **name text** | Copy the full status label (path for Code); brief white highlight |
 | Click or drag anywhere on the status row | Unchanged: split resize / focus — same as before status-copy |
 
-Implementation: `status_line.go`, `status_sel.go`, `base_widget.go`, `widget_tree.go` (`drawWidgets`, `clearStatusRows`, `redrawGrid`, `drawStatusLines`).
+Implementation: `status_line.go`, `status_sel.go`, `base_widget.go`, `tile_layout.go` (`drawWidgets`, `clearStatusRows`, `redrawGrid`, `drawStatusLines`).
 
 ---
 

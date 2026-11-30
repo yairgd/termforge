@@ -33,16 +33,7 @@ func (a *DemoApp) HandleMouse(ev *tcell.EventMouse) {
 		}
 	}
 
-	// The tab bar is a chrome row above the workspace, so it is hit-tested
-	// against the rect the App chrome list gave it, not against the tree.
-	if primary {
-		if r := a.WidgetRect(a.tabBar); r.Contains(x, y) {
-			if i := a.tabBar.TabAt(x - r.X()); a.tab.SetActive(i) {
-				a.RequestFrame()
-			}
-			return
-		}
-	}
+	// Tab bar clicks are routed by termforge (RowLayout.HandleRowMouse).
 
 	inCmd := a.cmdLineRect().Contains(x, y)
 

@@ -34,8 +34,9 @@ type Window struct {
 	Rect    termforge.Rect // screen coordinates, kept inside the desktop area
 	Content termforge.Widget
 
-	zoomed  bool
-	restore termforge.Rect // Rect before zooming
+	zoomed   bool
+	restore  termforge.Rect   // Rect before zooming
+	closeBox *termforge.Label // the [x] in the title bar; Add creates it, Draw places it
 }
 
 type dragKind int
@@ -71,6 +72,8 @@ func NewDesktopLayout() *DesktopLayout {
 
 // Add puts a window on top and focuses it.
 func (d *DesktopLayout) Add(w *Window) {
+	w.closeBox = termforge.NewLabel("[x]")
+	w.closeBox.OnClick = func() { d.remove(w) }
 	d.wins = append(d.wins, w)
 	d.clamp(w)
 }
@@ -108,6 +111,11 @@ func (d *DesktopLayout) Draw(c termforge.Canvas) {
 		wc := c.WithRect(w.Rect)
 		wc.Fill(' ', tcell.StyleDefault) // opaque: hides what is underneath
 		drawWindowFrame(wc, w.Title, active)
+		w.closeBox.Style = frameInactive
+		if active {
+			w.closeBox.Style = frameActive
+		}
+		w.closeBox.Draw(wc.WithRect(wc.ChildRect(2, 0, 3, 1)))
 		if w.Content == nil || wc.W() < 3 || wc.H() < 3 {
 			continue
 		}
@@ -138,7 +146,6 @@ func drawWindowFrame(c termforge.Canvas, title string, active bool) {
 	c.SetContent(w-1, 0, tr, style)
 	c.SetContent(0, ht-1, bl, style)
 	c.SetContent(w-1, ht-1, br, style)
-	c.Print(2, 0, style, "[x]")
 	c.Print(6, 0, style.Bold(true), " "+title+" ")
 	c.SetContent(w-1, ht-1, '◢', style)
 }
@@ -190,8 +197,8 @@ func (d *DesktopLayout) press(e *tcell.EventMouse, x, y int) {
 	d.raise(w)
 	r := w.Rect
 	switch {
-	case y == r.Y() && x >= r.X()+2 && x < r.X()+5:
-		d.remove(w) // the [x] box
+	case w.closeBox.Rect().Contains(x, y):
+		w.closeBox.HandleEvent(e) // OnClick removes the window
 	case y == r.Y() && d.doubleClicked(w):
 		d.toggleZoom(w)
 	case y == r.Y():

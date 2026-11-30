@@ -62,9 +62,9 @@ func main() {
 	)
 	files := demo.NewScrollPane("files",
 		"layout.go",
-		"widget_tree.go   tiling",
-		"widgets_list.go  rows + floats",
-		"desktop.go       overlapping windows",
+		"tile_layout.go   tiling",
+		"row_layout.go  rows + floats",
+		"desktop_layout.go       overlapping windows",
 	)
 	w.desktop.Add(&demo.Window{Title: "About", Rect: termforge.NewRect(3, 2, 46, 11), Content: about})
 	w.desktop.Add(&demo.Window{Title: "Keys", Rect: termforge.NewRect(30, 7, 42, 11), Content: keys})

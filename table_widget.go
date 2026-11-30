@@ -31,6 +31,11 @@ type TableWidget struct {
 	selectColor     tcell.Color
 	onSearchJump    func(row int)
 
+	// OnRowClick runs once per press on a data row, after that row is selected. A drag with
+	// the button held does not run it again; every press of a double-click does.
+	OnRowClick func(row int)
+	rowDown    bool // primary was down at the previous mouse event (press edge for OnRowClick)
+
 	clipboard       ClipboardIO
 	cellSel         *cellRef
 	cellSelText     string
@@ -191,6 +196,7 @@ func (w *TableWidget) HandleEvent(ev tcell.Event) {
 }
 
 func (w *TableWidget) handleMouse(e *tcell.EventMouse) {
+	w.clickRow(e)
 	if w.TryDoubleClickWord(e) {
 		return
 	}
@@ -203,6 +209,23 @@ func (w *TableWidget) handleMouse(e *tcell.EventMouse) {
 	case btns&tcell.ButtonPrimary != 0:
 		if row, ok := w.HitDataRow(e.Position()); ok {
 			w.SetSelectedRow(row)
+		}
+	}
+}
+
+// clickRow selects the row under a fresh press and runs OnRowClick. It runs before the
+// double-click word copy so that copy does not hide the press from the hook.
+func (w *TableWidget) clickRow(e *tcell.EventMouse) {
+	primary := e.Buttons()&tcell.ButtonPrimary != 0
+	press := primary && !w.rowDown
+	w.rowDown = primary
+	if !press {
+		return
+	}
+	if row, ok := w.HitDataRow(e.Position()); ok {
+		w.SetSelectedRow(row)
+		if w.OnRowClick != nil {
+			w.OnRowClick(row)
 		}
 	}
 }

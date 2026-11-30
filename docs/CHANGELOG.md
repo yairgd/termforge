@@ -9,15 +9,24 @@ Release history for termforge. Each version is a Go module release, resolvable w
 `go get github.com/yairgd/termforge@vX.Y.Z`; tags are listed on the
     10|[GitHub releases page](https://github.com/yairgd/termforge/releases).
 
-## Unreleased
+## v0.14.0
 
 ### Layout types renamed (breaking)
 
 The three `Layout` implementations now share one naming scheme: `WidgetTree` → `TileLayout` (`NewWidgetTree` → `NewTileLayout`), `WidgetsList` → `RowLayout`, and the demo's `Desktop` → `DesktopLayout`. Behavior is unchanged; update the identifiers.
 
+### Chrome rows get their clicks from the layout (breaking)
+
+- `RowLayout.HandleRowMouse` routes a press on a fixed row (`AddRowWidget`) and the drag and release after it to that row. The App calls it before the host's `HandleMouse`, so hosts no longer hit-test the tab bar.
+- `Label` is a `Widget`: `HandleEvent` runs `OnClick` once per press inside its visible rect. `Label.Click` is removed.
+- `TabBarWidget` is built from labels; `TabBarWidget.TabAt` is removed. Delete the host block that called it.
+- Added `TabWidget.OnSwitch` (runs after any tab switch) and `WidgetList` (a widget's children, with event forwarding).
+- Added `TableWidget.OnRowClick`: runs once per press on a data row, after the row is selected (a drag does not run it again). Hosts no longer hit-test rows with `HitDataRow` and their own press flag.
+- Files renamed after their types: `widgets_list.go` → `row_layout.go`, `widget_tree.go` → `tile_layout.go`, demo `desktop.go` → `desktop_layout.go`.
+
 ### Overlapping-windows demo
 
-`cmd/windemo` (`task run:windemo`) is a Turbo Vision-style desktop: overlapping windows over a backdrop, with raise, drag, resize and close. It is a third `Layout` next to `WidgetTree` and `WidgetsList`, built in `internal/demo` with no library change. See [Window Management](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager).
+`cmd/windemo` (`task run:windemo`) is a Turbo Vision-style desktop: overlapping windows over a backdrop, with raise, drag, resize and close. It is a third `Layout` next to `TileLayout` and `RowLayout`, built in `internal/demo` with no library change. See [Window Management](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager).
 
 With `-tags lua` (`task run:windemo:lua`) it also opens a Lua window (LED matrix over the Lua console in a two-tile split) and an About Lua window.
 

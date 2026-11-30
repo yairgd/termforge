@@ -6,14 +6,17 @@ import (
 	tcell "github.com/gdamore/tcell/v2"
 )
 
-// TabBarWidget paints the tab titles on one full-width chrome row. It is a
-// band, not a pane: register it with AddRowWidget before the workspace widget
-// so it takes the top row, and it draws no status line.
+// TabBarWidget paints the tab titles on one full-width chrome row, one Label per
+// tab, and switches tabs when a label is clicked. It is a band, not a pane:
+// register it with AddRowWidget before the workspace widget so it takes the top
+// row, and it draws no status line. The App routes presses on that row to it
+// (RowLayout.HandleRowMouse), so hosts do not hit-test the bar.
 //
 // The bar reads the titles and the active index off the TabWidget on every
 // paint, so adding a tab or switching one in needs nothing kept in sync here.
 type TabBarWidget struct {
-	tabs *TabWidget
+	tabs   *TabWidget
+	labels WidgetList // one Label per tab; Draw places them, HandleEvent forwards
 }
 
 var _ Widget = (*TabBarWidget)(nil)
@@ -23,9 +26,7 @@ func NewTabBarWidget(tabs *TabWidget) *TabBarWidget {
 	return &TabBarWidget{tabs: tabs}
 }
 
-// HandleEvent ignores input: the bar has no rect of its own to hit-test with,
-// so the host routes clicks through WidgetRect and TabAt.
-func (w *TabBarWidget) HandleEvent(ev tcell.Event) {}
+func (w *TabBarWidget) HandleEvent(ev tcell.Event) { w.labels.HandleEvent(ev) }
 
 // tabLabel is the cells one tab occupies: " 2 columns ".
 func tabLabel(index int, title string) string {
@@ -35,20 +36,23 @@ func tabLabel(index int, title string) string {
 	return " " + strconv.Itoa(index+1) + " " + title + " "
 }
 
-// TabAt maps a column of the bar to a tab index, or -1 for the empty run past
-// the last label.
-func (w *TabBarWidget) TabAt(localX int) int {
-	if w == nil || w.tabs == nil || localX < 0 {
-		return -1
+// syncLabels makes one label per tab, keeping existing labels (and their click
+// state) in place. OnClick is set once, when the label is created.
+func (w *TabBarWidget) syncLabels(titles []string) {
+	for len(w.labels.Items) < len(titles) {
+		i := len(w.labels.Items)
+		l := NewLabel("")
+		l.Style = tabBarStyle()
+		l.Active = tabBarActiveStyle()
+		l.OnClick = func() { w.tabs.SetActive(i) }
+		w.labels.Add(l)
 	}
-	col := 0
-	for i, title := range w.tabs.Titles() {
-		col += len([]rune(tabLabel(i, title)))
-		if localX < col {
-			return i
-		}
+	w.labels.Items = w.labels.Items[:len(titles)]
+	for i, title := range titles {
+		l := w.labels.Items[i].(*Label)
+		l.Text = tabLabel(i, title)
+		l.Selected = i == w.tabs.ActiveIndex()
 	}
-	return -1
 }
 
 func tabBarStyle() tcell.Style {
@@ -68,21 +72,16 @@ func (w *TabBarWidget) Draw(c Canvas) {
 	if w == nil || w.tabs == nil || c.W() <= 0 || c.H() <= 0 {
 		return
 	}
-	inactive := tabBarStyle()
-	c.ClearLine(0, inactive)
+	c.ClearLine(0, tabBarStyle())
+	titles := w.tabs.Titles()
+	w.syncLabels(titles)
 
+	// Every label is placed, even past the right edge: the clip trims what is off
+	// screen, and a trimmed label has an empty rect so it cannot be clicked.
 	col := 0
-	for i, title := range w.tabs.Titles() {
-		style := inactive
-		if i == w.tabs.ActiveIndex() {
-			style = tabBarActiveStyle()
-		}
-		for _, ch := range tabLabel(i, title) {
-			if col >= c.W() {
-				return
-			}
-			c.SetContent(col, 0, ch, style)
-			col++
-		}
+	for i, title := range titles {
+		width := len([]rune(tabLabel(i, title)))
+		w.labels.Items[i].Draw(c.WithRect(c.ChildRect(col, 0, width, 1)))
+		col += width
 	}
 }

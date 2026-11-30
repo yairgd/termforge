@@ -280,7 +280,7 @@ The focused workspace pane paints a one-row status band below its content area. 
 
 `PaintStatusBar` fills the pane width on row `c.H()` and writes `▎ {name}`. Widgets should not draw on the status row inside `Draw` — use `PaneName` on `BaseWidget` or override `DrawStatusLine`.
 
-Implementation: `status_line.go`, `widget_tree.go`, `base_widget.go`.
+Implementation: `status_line.go`, `tile_layout.go`, `base_widget.go`.
 
 ---
 

@@ -14,6 +14,8 @@ import (
 )
 
 type AppApi interface {
+	// HandleMouse gets every mouse event except presses on fixed chrome rows
+	// (the tab bar); the App routes those to the row (RowLayout.HandleRowMouse).
 	HandleMouse(ev *tcell.EventMouse)
 	HandleInterrupt(ev *tcell.EventInterrupt)
 	// HandleTTYResume runs after Suspend/Resume or RunForeground; reset in-pane terminals.
@@ -467,6 +469,13 @@ func (app *App) PostInterrupt(payload any) {
 	_ = app.screen.PostEvent(tcell.NewEventInterrupt(payload))
 }
 
+// routeChromeMouse gives clicks on fixed chrome rows (e.g. the tab bar) to the
+// row, before the host's HandleMouse sees the event. Mouse events always paint
+// (handleUIEventBatch), so no frame request is needed here.
+func (a *App) routeChromeMouse(e *tcell.EventMouse) bool {
+	return a.widgets.HandleRowMouse(e)
+}
+
 func (a *App) HandleEvent(ev tcell.Event) {
 
 	switch e := ev.(type) {
@@ -483,6 +492,9 @@ func (a *App) HandleEvent(ev tcell.Event) {
 			a.mouseActive = false
 		} else if e.Buttons() == tcell.ButtonNone {
 			a.mouseActive = true
+		}
+		if a.routeChromeMouse(e) {
+			return
 		}
 		if a.Api != nil {
 			a.Api.HandleMouse(e)
