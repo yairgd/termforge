@@ -160,6 +160,8 @@ classDiagram
 
 **Why an interface, not a base struct?** Go embedding supplies defaults via `BaseWidget`, but the `Widget` interface keeps containers and prototypes independent. Not every widget embeds `BaseWidget`.
 
+**Design decision:** a clickable widget handles its own mouse events and reports the result through a callback set at construction (`Label.OnClick`, `TableWidget.OnRowClick`, `TabWidget.OnSwitch`). The host does not hit-test the widget or track the press itself, so a click has one path from the terminal to the callback.
+
 **Design decision:** widgets receive `Canvas`, not `tcell.Screen`. This prevents accidental full-screen draws and enforces layout boundaries.
 
 **Design decision:** widgets bind to models at creation time. The window manager (`TileLayout`, `TabWidget`) plus the application's own view dispatch own widget lifecycle; models are owned by the application and outlive any single pane.

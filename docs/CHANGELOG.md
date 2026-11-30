@@ -7,7 +7,7 @@ description: Release history for termforge — what changed in each tagged versi
 
 Release history for termforge. Each version is a Go module release, resolvable with
 `go get github.com/yairgd/termforge@vX.Y.Z`; tags are listed on the
-    10|[GitHub releases page](https://github.com/yairgd/termforge/releases).
+[GitHub releases page](https://github.com/yairgd/termforge/releases).
 
 ## v0.14.0
 
@@ -22,6 +22,7 @@ The three `Layout` implementations now share one naming scheme: `WidgetTree` →
 - `TabBarWidget` is built from labels; `TabBarWidget.TabAt` is removed. Delete the host block that called it.
 - Added `TabWidget.OnSwitch` (runs after any tab switch) and `WidgetList` (a widget's children, with event forwarding).
 - Added `TableWidget.OnRowClick`: runs once per press on a data row, after the row is selected (a drag does not run it again). Hosts no longer hit-test rows with `HitDataRow` and their own press flag.
+- Design rule for new widgets: a widget handles its own mouse input and reports through an `On<Thing>` callback (`Label.OnClick`, `TableWidget.OnRowClick`, `TabWidget.OnSwitch`); see [UI Architecture](UI_ARCHITECTURE.md). The windemo close box `[x]` is now a `Label`.
 - Files renamed after their types: `widgets_list.go` → `row_layout.go`, `widget_tree.go` → `tile_layout.go`, demo `desktop.go` → `desktop_layout.go`.
 
 ### Overlapping-windows demo
