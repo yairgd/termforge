@@ -34,11 +34,10 @@ func (w *windemo) addLuaWindows() error {
 	}
 	tree.FocusWidget(pane)
 
-	// A TabWidget runs BuildLayout before Draw, so the tree fits a window body.
 	w.desktop.Add(&demo.Window{
 		Title:   "Lua",
 		Rect:    termforge.NewRect(8, 1, 70, 24),
-		Content: termforge.NewTabWidget("lua", tree),
+		Content: tree,
 	})
 	w.desktop.Add(&demo.Window{
 		Title: "About Lua",

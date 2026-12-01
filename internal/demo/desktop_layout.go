@@ -122,7 +122,12 @@ func (d *DesktopLayout) Draw(c termforge.Canvas) {
 		if f, ok := w.Content.(interface{ SetFocused(bool) }); ok {
 			f.SetFocused(active)
 		}
-		w.Content.Draw(c.WithRect(wc.ChildRect(1, 1, wc.W()-2, wc.H()-2)))
+		body := c.WithRect(wc.ChildRect(1, 1, wc.W()-2, wc.H()-2))
+		// A Layout (e.g. TileLayout) must fit the body before drawing; the window may have moved or resized.
+		if l, ok := w.Content.(termforge.Layout); ok {
+			l.BuildLayout(body)
+		}
+		w.Content.Draw(body)
 	}
 }
 
