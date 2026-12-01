@@ -1,6 +1,6 @@
 // windemo is the second demo: overlapping, movable windows in the Turbo Vision
-// style. The window arrangement is a termforge.Layout (demo.DesktopLayout) hosted in
-// a tab, the same slot the split tree uses in cmd/demo.
+// style. The window arrangement is a termforge.Layout (demo.DesktopLayout) added
+// straight to the app, no tab.
 package main
 
 import (
@@ -74,10 +74,9 @@ func main() {
 		panic(err)
 	}
 
-	// A tab calls BuildLayout then Draw on its content, so the desktop is hosted
-	// like any Layout; registration order is the geometry: menu row, desktop, status row.
+	// Registration order is the geometry: menu row, desktop, status row.
 	w.AddRowWidget(demo.Bar{Text: " termforge │ windows demo", Style: bar}, 1)
-	w.AddWidget(termforge.NewTabWidget("desktop", w.desktop))
+	w.AddWidget(w.desktop)
 	w.AddRowWidget(demo.Bar{Text: " F6 next │ drag title/◢ │ [x] close │ Ctrl-Q quit", Style: bar}, 1)
 
 	w.RegisterModeHandler(platform.ModeNormal, w.handleKey)

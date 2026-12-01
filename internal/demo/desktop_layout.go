@@ -105,6 +105,7 @@ func (d *DesktopLayout) BuildLayout(c termforge.Canvas) {
 // Draw is the compositor: backdrop first, then windows bottom to top, so paint
 // order is the stacking order.
 func (d *DesktopLayout) Draw(c termforge.Canvas) {
+	d.BuildLayout(c) // a plain widget slot never calls BuildLayout, so the desktop does it itself
 	d.bg.Draw(c)
 	for i, w := range d.wins {
 		active := i == len(d.wins)-1
