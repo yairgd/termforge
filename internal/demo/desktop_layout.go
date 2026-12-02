@@ -133,25 +133,12 @@ func (d *DesktopLayout) Draw(c termforge.Canvas) {
 }
 
 func drawWindowFrame(c termforge.Canvas, title string, active bool) {
-	style, h, v := frameInactive, '─', '│'
-	tl, tr, bl, br := '┌', '┐', '└', '┘'
+	style, box := frameInactive, termforge.BoxSingle
 	if active {
-		style, h, v = frameActive, '═', '║'
-		tl, tr, bl, br = '╔', '╗', '╚', '╝'
+		style, box = frameActive, termforge.BoxDouble
 	}
+	c.DrawBox(box, style)
 	w, ht := c.W(), c.H()
-	for x := 1; x < w-1; x++ {
-		c.SetContent(x, 0, h, style)
-		c.SetContent(x, ht-1, h, style)
-	}
-	for y := 1; y < ht-1; y++ {
-		c.SetContent(0, y, v, style)
-		c.SetContent(w-1, y, v, style)
-	}
-	c.SetContent(0, 0, tl, style)
-	c.SetContent(w-1, 0, tr, style)
-	c.SetContent(0, ht-1, bl, style)
-	c.SetContent(w-1, ht-1, br, style)
 	c.Print(6, 0, style.Bold(true), " "+title+" ")
 	c.SetContent(w-1, ht-1, '◢', style)
 }

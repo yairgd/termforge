@@ -71,7 +71,7 @@ func TestCompletionPopupDrawsFramedList(t *testing.T) {
 	p.Draw(c)
 
 	top := popupRow(g, 2)
-	if !strings.Contains(top, string(popupTopLeft)) || !strings.Contains(top, string(popupTopRight)) {
+	if !strings.Contains(top, string(BoxSingle.TL)) || !strings.Contains(top, string(BoxSingle.TR)) {
 		t.Errorf("top frame row = %q", top)
 	}
 	for i, name := range []string{"aaa", "bbb", "ccc"} {
@@ -80,7 +80,7 @@ func TestCompletionPopupDrawsFramedList(t *testing.T) {
 		}
 	}
 	bottom := popupRow(g, 2+h-1)
-	if !strings.Contains(bottom, string(popupBottomLeft)) {
+	if !strings.Contains(bottom, string(BoxSingle.BL)) {
 		t.Errorf("bottom frame row = %q", bottom)
 	}
 

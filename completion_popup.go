@@ -5,19 +5,6 @@ import (
 	"github.com/yairgd/termforge/platform"
 )
 
-// The frame is painted cell by cell rather than with Canvas.DrawHorizontalLocal,
-// because those helpers run border composition and would join the frame into
-// the pane separators underneath. A floating window must not merge into the
-// layout it covers.
-const (
-	popupTopLeft     = '┌'
-	popupTopRight    = '┐'
-	popupBottomLeft  = '└'
-	popupBottomRight = '┘'
-	popupHorizontal  = '─'
-	popupVertical    = '│'
-)
-
 // popupMaxRows caps the list so a long candidate set does not cover the whole
 // workspace; the rest is reached by scrolling the selection.
 const popupMaxRows = 12
@@ -126,7 +113,7 @@ func (w *CompletionPopupWidget) Draw(c Canvas) {
 	// Fill first: the window is opaque, so whatever the panes painted here is
 	// covered rather than showing through.
 	c.Fill(' ', item)
-	w.drawFrame(c, frame)
+	c.DrawBox(BoxSingle, frame)
 
 	rows := c.H() - 2
 	width := c.W() - 2
@@ -149,20 +136,4 @@ func (w *CompletionPopupWidget) Draw(c Canvas) {
 		c.ClearLineRange(i+1, 1, c.W()-1, st)
 		c.Print(2, i+1, st, name)
 	}
-}
-
-func (w *CompletionPopupWidget) drawFrame(c Canvas, style tcell.Style) {
-	width, height := c.W(), c.H()
-	for x := 1; x < width-1; x++ {
-		c.SetContent(x, 0, popupHorizontal, style)
-		c.SetContent(x, height-1, popupHorizontal, style)
-	}
-	for y := 1; y < height-1; y++ {
-		c.SetContent(0, y, popupVertical, style)
-		c.SetContent(width-1, y, popupVertical, style)
-	}
-	c.SetContent(0, 0, popupTopLeft, style)
-	c.SetContent(width-1, 0, popupTopRight, style)
-	c.SetContent(0, height-1, popupBottomLeft, style)
-	c.SetContent(width-1, height-1, popupBottomRight, style)
 }

@@ -7,19 +7,6 @@ import (
 	"github.com/yairgd/termforge/platform"
 )
 
-// The frame is painted cell by cell rather than with Canvas.DrawVerticalLocal,
-// because those helpers run border composition and would join the frame into
-// the pane separators underneath. A floating window must not merge into the
-// layout it covers.
-const (
-	overlayTopLeft     = '┌'
-	overlayTopRight    = '┐'
-	overlayBottomLeft  = '└'
-	overlayBottomRight = '┘'
-	overlayHorizontal  = '─'
-	overlayVertical    = '│'
-)
-
 // HelpOverlay is a floating, scrollable window drawn on top of the pane tree.
 // It owns no layout space: the app hands it a centered rect and draws it after
 // the workspace, so opening or closing it never reshapes the splits.
@@ -80,7 +67,7 @@ func (o *HelpOverlay) Draw(c termforge.Canvas) {
 	// Fill first: the window is opaque, so whatever the panes painted here is
 	// covered rather than showing through.
 	c.Fill(' ', tcell.StyleDefault)
-	o.drawFrame(c, frame)
+	c.DrawBox(termforge.BoxSingle, frame)
 
 	if o.title != "" {
 		c.Print(2, 0, frame.Bold(true), " "+o.title+" ")
@@ -90,22 +77,6 @@ func (o *HelpOverlay) Draw(c termforge.Canvas) {
 	inner := c.WithRect(c.ChildRect(2, 1, c.W()-4, c.H()-2))
 	o.doc.SetMouseOrigin(inner.ScreenX(0), inner.ScreenY(0))
 	o.doc.Draw(inner)
-}
-
-func (o *HelpOverlay) drawFrame(c termforge.Canvas, style tcell.Style) {
-	w, h := c.W(), c.H()
-	for x := 1; x < w-1; x++ {
-		c.SetContent(x, 0, overlayHorizontal, style)
-		c.SetContent(x, h-1, overlayHorizontal, style)
-	}
-	for y := 1; y < h-1; y++ {
-		c.SetContent(0, y, overlayVertical, style)
-		c.SetContent(w-1, y, overlayVertical, style)
-	}
-	c.SetContent(0, 0, overlayTopLeft, style)
-	c.SetContent(w-1, 0, overlayTopRight, style)
-	c.SetContent(0, h-1, overlayBottomLeft, style)
-	c.SetContent(w-1, h-1, overlayBottomRight, style)
 }
 
 func (o *HelpOverlay) HandleEvent(ev tcell.Event) {

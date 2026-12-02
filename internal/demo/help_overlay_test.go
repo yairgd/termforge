@@ -55,10 +55,10 @@ func TestHelpOverlayDrawsFrameTitleAndBody(t *testing.T) {
 	o.Draw(c)
 
 	top := rowText(g, 0, 40)
-	if !strings.HasPrefix(top, string(overlayTopLeft)) {
+	if !strings.HasPrefix(top, string(termforge.BoxSingle.TL)) {
 		t.Errorf("top-left corner: %q", top)
 	}
-	if !strings.HasSuffix(top, string(overlayTopRight)) {
+	if !strings.HasSuffix(top, string(termforge.BoxSingle.TR)) {
 		t.Errorf("top-right corner: %q", top)
 	}
 	if !strings.Contains(top, "help") {
@@ -66,8 +66,8 @@ func TestHelpOverlayDrawsFrameTitleAndBody(t *testing.T) {
 	}
 
 	bottom := rowText(g, 11, 40)
-	if !strings.HasPrefix(bottom, string(overlayBottomLeft)) ||
-		!strings.HasSuffix(bottom, string(overlayBottomRight)) {
+	if !strings.HasPrefix(bottom, string(termforge.BoxSingle.BL)) ||
+		!strings.HasSuffix(bottom, string(termforge.BoxSingle.BR)) {
 		t.Errorf("bottom corners: %q", bottom)
 	}
 
