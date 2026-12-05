@@ -290,27 +290,27 @@ Current frame loop (`App.Run`):
 
 ```go
 for !app.exit {
-    select {
-    case ev := <-app.events:
-        app.Api.HandleCoreEvents(ev)
-    default:
-        ev := app.screen.PollEvent()
-        app.HandleEvent(ev)   // Ctrl+D, resize, redraw interrupt; keys → AppApi.HandleKey
-        app.Draw(Canvas{rect: app.canvas.Rect(), grid: app.frontBuffer})
-        app.frontBuffer.Draw(app.screen)
-        app.screen.Show()
+    // paint a pending frame on the paint tick (16 ms by default)
+    batch := app.pollEventBatch(96)    // blocks in PollEvent for the first event
+    urgent := app.handleUIEventBatch(batch)
+    if urgent {                        // input or resize: paint now
+        app.present()                  // Draw → frontBuffer.Draw → Show
     }
 }
 ```
 
 | Step | Purpose |
 |------|---------|
-| `select` | Drain pending `termforge.Event` messages before polling tcell |
-| `PollEvent` | Block for input or resize |
-| `HandleEvent` | Global keys, resize → `UpdateCanvas`; `EventKey` → `AppApi.HandleKey` |
-| `Draw` | Widgets render into shared `frontBuffer` via `Canvas` |
+| `pollEventBatch` | Block for the first event, then take what else is queued (up to 96) |
+| `handleUIEventBatch` | `HandleEvent` on keys, mouse, resize, then interrupts, so input is never stuck behind worker output |
+| `HandleEvent` | Popups first; keys → mode handler, mouse → chrome rows / `AppApi.HandleMouse`; resize → `UpdateCanvas`; interrupts → `AppApi.HandleInterrupt` |
+| `Draw` | Chrome widgets, then the popup stack, render into the shared `frontBuffer` via `Canvas` |
 | `frontBuffer.Draw` | Diff changed cells → tcell |
 | `Show` | Batch update to terminal |
+
+Input and resize paint at once. Anything else (worker output through `PostInterrupt`,
+`RequestFrame`) is painted on the next tick of the paint ticker, so a flood of output costs
+one frame per tick.
 
 **Ownership:** `App` owns `tcell.Screen` (poll, lifecycle, `Show`). `Grid` receives the screen only at flush time.
 

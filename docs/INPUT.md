@@ -85,7 +85,12 @@ sequenceDiagram
 
 ### Dispatch (current)
 
-1. `App.HandleEvent` — global shortcuts (`Ctrl+D` quit, resize → `UpdateCanvas`, redraw interrupt).
+Popups come before everything below: while the App's popup stack is open (a menu or a message
+box, see [Menu bar and popups](WINDOW_MANAGEMENT.md#menu-bar-and-popups)), `App.HandleEvent`
+offers it each key before the mode handlers. A menu passes shortcuts such as `Ctrl-Q` on; a
+message box takes every key.
+
+1. `App.HandleEvent` — open popups first (above), resize → `UpdateCanvas`, redraw interrupt.
    A resize needs no application hook: `UpdateCanvas` reallocates the grid and the chrome
    layout recomputes its rects (see [WINDOW_MANAGEMENT.md](WINDOW_MANAGEMENT.md)).
 2. `AppApi.HandleKey` — application-level key routing by `AppState.Mode()`:
@@ -115,6 +120,9 @@ flowchart TB
     Poll["pollEventBatch · PollEvent"]
     Batch["handleUIEventBatch"]
     TermHandler["App.HandleEvent"]
+    Popups["App.popups · PopupLayout<br/>menus, Confirm box"]
+    Rows["RowLayout.HandleRowMouse<br/>fixed chrome rows"]
+    HostMouse["AppApi.HandleMouse"]
     HandleKey["AppApi.HandleKey"]
     Resize["App.UpdateCanvas"]
     HandleInt["HandleInterrupt → EventBus"]
@@ -127,7 +135,10 @@ flowchart TB
     Select --> Poll --> Batch
     Batch -->|"EventKey / Mouse / Resize"| TermHandler
     Batch -->|"EventInterrupt"| HandleInt
-    TermHandler -->|"EventKey"| HandleKey --> Router
+    TermHandler -->|"EventKey / EventMouse"| Popups
+    Popups -->|"no popup, or key not used"| HandleKey --> Router
+    Popups -->|"mouse not taken"| Rows
+    Rows -->|"not on a fixed row"| HostMouse
     TermHandler -->|"EventResize"| Resize
     Router -->|"ModeNormal"| Trie
     Router -->|"ModeNormal"| Tab
@@ -199,10 +210,10 @@ Command mode entry and exit:
 | `:` | `HandleKey` in normal mode | `SetMode(ModeCommand)`, `CmdWidget.Activate()` |
 | Click cmdline | `HandleMouse` | Same as `:` (enter command mode); sets caret from click column |
 | Click outside cmdline (command mode) | `HandleMouse` | Leave command mode (like Esc), then focus the pane under the pointer |
-| `Esc` | `CmdWidget` → `SubmitMsg{CmdID: CmdExitMode}` | `HandleCoreEvents` resets mode, deactivates widget |
+| `Esc` | `CmdWidget` → `SubmitMsg{CmdID: CmdExitMode}` (via `PostInterrupt`) | The app's bus subscriber resets the mode and deactivates the widget |
 | `Enter` | `HandleKey` after submit | `SetMode(ModeNormal)`, `CmdWidget.Deativate()` |
 
-On Enter, `CmdWidget` resolves the first token against `AutoCompleter`, sets `CmdID` (or `termforge.CmdUnknown`), and publishes to `App.events`. **`HandleCoreEvents`** in the app dispatches by `CommandID`.
+On Enter, `CmdWidget` parses the line on the command tree. A complete command runs its leaf `Action` (or the handler set with `SetOnExecute`). An empty or unknown line becomes `SubmitMsg{CmdID: termforge.CmdUnknown}`, posted with `PostInterrupt`; the app receives it in `HandleInterrupt` and dispatches it on its [event bus](UI_ARCHITECTURE.md#application-event-bus).
 
 ---
 
@@ -240,6 +251,10 @@ Implementation: `internal/collections/trie.go` via `KeyBindingRegistry`.
 ## Mouse handling
 
 `tcell` mouse support is enabled in `NewApp` (`EnableMouse` with motion events).
+
+A mouse event goes to one receiver, in this order: the App's popup stack, then a fixed chrome
+row (`AddRowWidget`), then the application's `HandleMouse`. Whoever gets a press also gets
+its drag and release.
 
 **Implemented today:**
 
@@ -350,14 +365,14 @@ Flow:
 
 ### Legacy note
 
-Older docs described a flat `termforge.AutoCompleter` + `CommandID` + `SubmitMsg` path for every colon command. Tree leaves now execute via `CommandParser` directly. `SubmitMsg` / `HandleCoreEvents` remain for infra events (`CmdExitMode`, layout commands not yet in the tree).
+Older docs described a flat `termforge.AutoCompleter` + `CommandID` + `SubmitMsg` path for every colon command. Tree leaves now execute via `CommandParser` directly. `SubmitMsg` remains only for what the tree cannot handle: leaving command mode (`CmdExitMode`) and a line it does not know (`CmdUnknown`). Both reach the app through `HandleInterrupt` and the event bus.
 
 ### Command categories
 
 | Category | Examples | Dispatch |
 |----------|----------|----------|
 | Model / window | `:b <name>`, `:vs`, `:split`, `:close` | Window manager binds a widget to an existing model |
-| Tab | `:tabnew`, `:tabclose` | `HandleCoreEvents` → tab widget (planned) |
+| Tab | `:tabnew`, `:tabclose` | Colon tree leaves calling `TabWidget` (planned) |
 | Application domain | whatever the app registers under its own groups | Colon tree leaves call the app's methods directly |
 | UI | `:quit` / `:q` | Application decides whether to confirm before exiting |
 

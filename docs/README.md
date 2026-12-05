@@ -36,7 +36,7 @@ A runnable example application lives in [`cmd/demo`](https://github.com/yairgd/t
 
 | Import | Contents |
 |--------|----------|
-| `github.com/yairgd/termforge` | The engine: `App`, `Widget`, `TileLayout`, `Canvas`, `Grid`, `Viewport`, `TableWidget`, `CompositeTerminal`, `CmdWidget`, `TabWidget` |
+| `github.com/yairgd/termforge` | The engine: `App`, `Widget`, `TileLayout`, `DesktopLayout`, `MenuBar`, `Canvas`, `Grid`, `Viewport`, `TableWidget`, `CompositeTerminal`, `CmdWidget`, `TabWidget` |
 | `github.com/yairgd/termforge/platform` | Base layer with no framework dependencies: `AppState`, `Buffer`, `EventBus`, `Logger`, key parsing, theme colors |
 | `github.com/yairgd/termforge/commands` | `CommandNode`, `CommandRegistry`, `CommandParser`, the builder DSL, `KeyBindingRegistry` |
 | `github.com/yairgd/termforge/collections` | `Trie`, used for both command names and key sequences |

@@ -1,11 +1,9 @@
-package demo
+package termforge
 
 import (
 	"time"
 
 	tcell "github.com/gdamore/tcell/v2"
-
-	"github.com/yairgd/termforge"
 )
 
 // DesktopLayout is a Turbo Vision-style Layout: overlapping, movable windows over a
@@ -13,9 +11,9 @@ import (
 // RowLayout (stacked rows): the same BuildLayout/Draw/HandleEvent contract,
 // but window rects are stored state and the z-order is the slice order.
 type DesktopLayout struct {
-	bg   termforge.Widget
+	bg   Widget
 	wins []*Window // bottom to top; the last one is focused
-	area termforge.Rect
+	area Rect
 	drag dragState
 	// A second press on the same title within doubleClick zooms the window;
 	// the terminal reports no double-click, so the desktop times it.
@@ -26,17 +24,17 @@ type DesktopLayout struct {
 
 const doubleClick = 400 * time.Millisecond
 
-var _ termforge.Layout = (*DesktopLayout)(nil)
+var _ Layout = (*DesktopLayout)(nil)
 
 // Window is one framed rectangle on the desktop.
 type Window struct {
 	Title   string
-	Rect    termforge.Rect // screen coordinates, kept inside the desktop area
-	Content termforge.Widget
+	Rect    Rect // screen coordinates, kept inside the desktop area
+	Content Widget
 
 	zoomed   bool
-	restore  termforge.Rect   // Rect before zooming
-	closeBox *termforge.Label // the [x] in the title bar; Add creates it, Draw places it
+	restore  Rect   // Rect before zooming
+	closeBox *Label // the [x] in the title bar; Add creates it, Draw places it
 }
 
 type dragKind int
@@ -72,8 +70,8 @@ func NewDesktopLayout() *DesktopLayout {
 
 // Add puts a window on top and focuses it.
 func (d *DesktopLayout) Add(w *Window) {
-	w.closeBox = termforge.NewLabel("[x]")
-	w.closeBox.OnClick = func() { d.remove(w) }
+	w.closeBox = NewLabel("[x]")
+	w.closeBox.OnClick = func() { d.Remove(w) }
 	d.wins = append(d.wins, w)
 	d.clamp(w)
 }
@@ -91,7 +89,7 @@ func (d *DesktopLayout) Top() *Window {
 
 // BuildLayout is the window manager: it decides where every window may be.
 // Rects are kept as state, so all it does on resize is pull them back inside.
-func (d *DesktopLayout) BuildLayout(c termforge.Canvas) {
+func (d *DesktopLayout) BuildLayout(c Canvas) {
 	d.area = c.Rect()
 	for _, w := range d.wins {
 		if w.zoomed {
@@ -104,7 +102,7 @@ func (d *DesktopLayout) BuildLayout(c termforge.Canvas) {
 
 // Draw is the compositor: backdrop first, then windows bottom to top, so paint
 // order is the stacking order.
-func (d *DesktopLayout) Draw(c termforge.Canvas) {
+func (d *DesktopLayout) Draw(c Canvas) {
 	d.BuildLayout(c) // a plain widget slot never calls BuildLayout, so the desktop does it itself
 	d.bg.Draw(c)
 	for i, w := range d.wins {
@@ -125,22 +123,26 @@ func (d *DesktopLayout) Draw(c termforge.Canvas) {
 		}
 		body := c.WithRect(wc.ChildRect(1, 1, wc.W()-2, wc.H()-2))
 		// A Layout (e.g. TileLayout) must fit the body before drawing; the window may have moved or resized.
-		if l, ok := w.Content.(termforge.Layout); ok {
+		if l, ok := w.Content.(Layout); ok {
 			l.BuildLayout(body)
 		}
 		w.Content.Draw(body)
 	}
 }
 
-func drawWindowFrame(c termforge.Canvas, title string, active bool) {
-	style, box := frameInactive, termforge.BoxSingle
+func drawWindowFrame(c Canvas, title string, active bool) {
+	style, box := frameInactive, BoxSingle
 	if active {
-		style, box = frameActive, termforge.BoxDouble
+		style, box = frameActive, BoxDouble
 	}
+	drawFrame(c, box, style, 6, title) // 6: right of the [x]
+	c.SetContent(c.W()-1, c.H()-1, '◢', style)
+}
+
+// drawFrame is the box around a window or dialog, its title starting at column x.
+func drawFrame(c Canvas, box BoxRunes, style tcell.Style, x int, title string) {
 	c.DrawBox(box, style)
-	w, ht := c.W(), c.H()
-	c.Print(6, 0, style.Bold(true), " "+title+" ")
-	c.SetContent(w-1, ht-1, '◢', style)
+	c.Print(x, 0, style.Bold(true), " "+title+" ")
 }
 
 // HandleEvent routes input; unlike RowLayout it never broadcasts. Keys go to
@@ -149,7 +151,7 @@ func (d *DesktopLayout) HandleEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventKey:
 		if e.Key() == tcell.KeyF6 {
-			d.cycle()
+			d.Cycle()
 			return
 		}
 		if t := d.Top(); t != nil && t.Content != nil {
@@ -187,13 +189,13 @@ func (d *DesktopLayout) press(e *tcell.EventMouse, x, y int) {
 	if w == nil {
 		return // click on the backdrop
 	}
-	d.raise(w)
+	d.Raise(w)
 	r := w.Rect
 	switch {
 	case w.closeBox.Rect().Contains(x, y):
 		w.closeBox.HandleEvent(e) // OnClick removes the window
 	case y == r.Y() && d.doubleClicked(w):
-		d.toggleZoom(w)
+		d.Zoom(w)
 	case y == r.Y():
 		d.drag = dragState{kind: dragMove, win: w, dx: x - r.X()}
 	case y == r.Bottom()-1 && x == r.Right()-1:
@@ -210,12 +212,12 @@ func (d *DesktopLayout) motion(e *tcell.EventMouse, x, y int) {
 	w := d.drag.win
 	switch d.drag.kind {
 	case dragMove:
-		w.Rect = termforge.NewRect(x-d.drag.dx, y, w.Rect.W(), w.Rect.H())
+		w.Rect = NewRect(x-d.drag.dx, y, w.Rect.W(), w.Rect.H())
 		d.clamp(w)
 	case dragResize:
 		nw := min(max(x-w.Rect.X()+1, minWinW), d.area.Right()-w.Rect.X())
 		nh := min(max(y-w.Rect.Y()+1, minWinH), d.area.Bottom()-w.Rect.Y())
-		w.Rect = termforge.NewRect(w.Rect.X(), w.Rect.Y(), nw, nh)
+		w.Rect = NewRect(w.Rect.X(), w.Rect.Y(), nw, nh)
 	case dragContent:
 		if w.Content != nil {
 			w.Content.HandleEvent(e)
@@ -235,8 +237,11 @@ func (d *DesktopLayout) doubleClicked(w *Window) bool {
 	return double
 }
 
-// toggleZoom fills the desktop area with w, or puts it back.
-func (d *DesktopLayout) toggleZoom(w *Window) {
+// Zoom fills the desktop area with w, or puts it back. A nil w is ignored.
+func (d *DesktopLayout) Zoom(w *Window) {
+	if w == nil {
+		return
+	}
 	if w.zoomed {
 		w.Rect, w.zoomed = w.restore, false
 		d.clamp(w)
@@ -256,8 +261,8 @@ func (d *DesktopLayout) hit(x, y int) *Window {
 	return nil
 }
 
-// raise moves w to the top of the z-order.
-func (d *DesktopLayout) raise(w *Window) {
+// Raise moves w to the top of the z-order.
+func (d *DesktopLayout) Raise(w *Window) {
 	for i, o := range d.wins {
 		if o == w {
 			d.wins = append(append(d.wins[:i:i], d.wins[i+1:]...), w)
@@ -266,7 +271,8 @@ func (d *DesktopLayout) raise(w *Window) {
 	}
 }
 
-func (d *DesktopLayout) remove(w *Window) {
+// Remove takes w off the desktop.
+func (d *DesktopLayout) Remove(w *Window) {
 	for i, o := range d.wins {
 		if o == w {
 			d.wins = append(d.wins[:i:i], d.wins[i+1:]...)
@@ -275,8 +281,8 @@ func (d *DesktopLayout) remove(w *Window) {
 	}
 }
 
-// cycle sends the top window to the bottom, so the next one comes forward.
-func (d *DesktopLayout) cycle() {
+// Cycle sends the top window to the bottom, so the next one comes forward.
+func (d *DesktopLayout) Cycle() {
 	if len(d.wins) > 1 {
 		t := d.wins[len(d.wins)-1]
 		d.wins = append([]*Window{t}, d.wins[:len(d.wins)-1]...)
@@ -293,14 +299,14 @@ func (d *DesktopLayout) clamp(w *Window) {
 	wh := min(max(w.Rect.H(), minWinH), a.H())
 	x := min(max(w.Rect.X(), a.X()), a.Right()-ww)
 	y := min(max(w.Rect.Y(), a.Y()), a.Bottom()-wh)
-	w.Rect = termforge.NewRect(x, y, ww, wh)
+	w.Rect = NewRect(x, y, ww, wh)
 }
 
 // Backdrop paints the desktop pattern.
 type Backdrop struct{}
 
 func (Backdrop) HandleEvent(tcell.Event) {}
-func (Backdrop) Draw(c termforge.Canvas) { c.Fill('░', desktopStyle) }
+func (Backdrop) Draw(c Canvas)           { c.Fill('░', desktopStyle) }
 
 // Bar is a one-row static text widget (menu row, status row).
 type Bar struct {
@@ -309,7 +315,7 @@ type Bar struct {
 }
 
 func (Bar) HandleEvent(tcell.Event) {}
-func (b Bar) Draw(c termforge.Canvas) {
+func (b Bar) Draw(c Canvas) {
 	c.Fill(' ', b.Style)
 	c.Print(1, 0, b.Style, b.Text)
 }

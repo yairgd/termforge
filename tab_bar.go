@@ -2,28 +2,42 @@ package termforge
 
 import (
 	"strconv"
+	"unicode/utf8"
 
 	tcell "github.com/gdamore/tcell/v2"
 )
 
-// TabBarWidget paints the tab titles on one full-width chrome row, one Label per
+// TabBarWidget paints the tab titles on a full-width chrome band, one Label per
 // tab, and switches tabs when a label is clicked. It is a band, not a pane:
 // register it with AddRowWidget before the workspace widget so it takes the top
-// row, and it draws no status line. The App routes presses on that row to it
-// (RowLayout.HandleRowMouse), so hosts do not hit-test the bar.
+// row, and it draws no status line. The App routes presses on that band to it
+// (RowLayout.HandleRowMouse), so hosts do not hit-test the bar. Given more than
+// one row, labels that do not fit wrap onto the next one.
 //
 // The bar reads the titles and the active index off the TabWidget on every
 // paint, so adding a tab or switching one in needs nothing kept in sync here.
+// MenuBar is the same bar over its menu entries.
 type TabBarWidget struct {
-	tabs   *TabWidget
-	labels WidgetList // one Label per tab; Draw places them, HandleEvent forwards
+	src    barSource
+	labels WidgetList // one Label per title; Draw places them, HandleEvent forwards
+
+	text          func(i int, title string) string // label text of title i
+	style, active tcell.Style
+	indent        int // blank cells left of each row
+}
+
+// barSource is what a bar shows: TabWidget, or MenuBar's entries.
+type barSource interface {
+	Titles() []string
+	ActiveIndex() int     // -1 for none
+	SetActive(i int) bool // runs on a click
 }
 
 var _ Widget = (*TabBarWidget)(nil)
 
 // NewTabBarWidget builds the header for tabs.
 func NewTabBarWidget(tabs *TabWidget) *TabBarWidget {
-	return &TabBarWidget{tabs: tabs}
+	return &TabBarWidget{src: tabs, text: tabLabel, style: tabBarStyle(), active: tabBarActiveStyle()}
 }
 
 func (w *TabBarWidget) HandleEvent(ev tcell.Event) { w.labels.HandleEvent(ev) }
@@ -36,23 +50,30 @@ func tabLabel(index int, title string) string {
 	return " " + strconv.Itoa(index+1) + " " + title + " "
 }
 
-// syncLabels makes one label per tab, keeping existing labels (and their click
+// syncLabels makes one label per title, keeping existing labels (and their click
 // state) in place. OnClick is set once, when the label is created.
 func (w *TabBarWidget) syncLabels(titles []string) {
 	for len(w.labels.Items) < len(titles) {
 		i := len(w.labels.Items)
 		l := NewLabel("")
-		l.Style = tabBarStyle()
-		l.Active = tabBarActiveStyle()
-		l.OnClick = func() { w.tabs.SetActive(i) }
+		l.Style, l.Active = w.style, w.active
+		l.OnClick = func() { w.src.SetActive(i) }
 		w.labels.Add(l)
 	}
 	w.labels.Items = w.labels.Items[:len(titles)]
 	for i, title := range titles {
 		l := w.labels.Items[i].(*Label)
-		l.Text = tabLabel(i, title)
-		l.Selected = i == w.tabs.ActiveIndex()
+		l.Text = w.text(i, title)
+		l.Selected = i == w.src.ActiveIndex()
 	}
+}
+
+// labelRect is where label i was last drawn (zero if it was not).
+func (w *TabBarWidget) labelRect(i int) Rect {
+	if i < 0 || i >= len(w.labels.Items) {
+		return Rect{}
+	}
+	return w.labels.Items[i].(*Label).Rect()
 }
 
 func tabBarStyle() tcell.Style {
@@ -69,19 +90,23 @@ func tabBarActiveStyle() tcell.Style {
 }
 
 func (w *TabBarWidget) Draw(c Canvas) {
-	if w == nil || w.tabs == nil || c.W() <= 0 || c.H() <= 0 {
+	if w == nil || w.src == nil || c.W() <= 0 || c.H() <= 0 {
 		return
 	}
-	c.ClearLine(0, tabBarStyle())
-	titles := w.tabs.Titles()
+	c.Fill(' ', w.style)
+	titles := w.src.Titles()
 	w.syncLabels(titles)
 
-	// Every label is placed, even past the right edge: the clip trims what is off
-	// screen, and a trimmed label has an empty rect so it cannot be clicked.
-	col := 0
+	// A label that does not fit wraps while there is a row left; on the last row
+	// it is placed past the right edge, where the clip trims it. A label that is
+	// trimmed away has an empty rect, so it cannot be clicked.
+	x, y := w.indent, 0
 	for i, title := range titles {
-		width := len([]rune(tabLabel(i, title)))
-		w.labels.Items[i].Draw(c.WithRect(c.ChildRect(col, 0, width, 1)))
-		col += width
+		width := utf8.RuneCountInString(w.text(i, title))
+		if x+width > c.W() && x > w.indent && y+1 < c.H() {
+			x, y = w.indent, y+1
+		}
+		w.labels.Items[i].Draw(c.WithRect(c.ChildRect(x, y, width, 1)))
+		x += width
 	}
 }

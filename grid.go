@@ -22,6 +22,9 @@ type Grid struct {
 
 	// Set when a widget requests the native text cursor this frame.
 	nativeCursorSet bool
+
+	// The App's popup stack, so a menu bar finds it from the canvas it draws on.
+	popups *PopupLayout
 }
 
 func NewGrid(w, h int) *Grid {

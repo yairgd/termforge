@@ -284,8 +284,13 @@ task run:windemo
 | drag the `◢` corner | resize it |
 | click `[x]` | close it |
 | `F6` | send the top window to the back |
+| `F10`, or click a menu label | open the menu (File, Window, About) |
+| arrows, `Enter`, `Esc` | move in a menu, choose, close the front submenu |
 | wheel | scroll the window under the pointer |
-| `Ctrl-Q` | quit |
+| `Ctrl-Q` | quit, after an OK / Cancel box |
+
+A window made with **File → New window** has the same menu on its own first row. Its
+submenus open over the whole screen.
 
 ### Lua windows (opt-in)
 
@@ -301,10 +306,12 @@ task run:windemo:lua
 | Lua | a `TileLayout` with two tiles: the LED matrix on top, the Lua console in the bottom third. The `mat` library draws on the matrix; `help()` lists it. |
 | About Lua | what the embedded Lua is, and the files involved |
 
+Both are also listed under **Window → Open** in the menu, which brings back a closed one.
+
 Without the tag these windows are not built, so the default demo needs no C compiler.
 
-The arrangement is `demo.DesktopLayout` in `internal/demo/desktop_layout.go`, a `termforge.Layout`
-hosted in a tab exactly as the split tree is in `cmd/demo`. See
+The arrangement is `termforge.DesktopLayout`, a `termforge.Layout` added straight to the app
+under a [menu bar](WINDOW_MANAGEMENT.md#menu-bar-and-popups). See
 [A Layout is a window manager](WINDOW_MANAGEMENT.md#a-layout-is-a-window-manager) for how it
 compares with the other two layouts.
 
@@ -312,19 +319,19 @@ The app is made of these files:
 
 | File | Contents |
 |------|----------|
-| `cmd/windemo/main.go` | `main`: menu row, the desktop in a tab, status row, three sample windows, `Ctrl-Q` |
+| `cmd/windemo/main.go` | `main`: the menu declaration, the desktop, status row, three sample windows |
 | `cmd/windemo/lua_on.go` | with `-tags lua`: the Lua and About Lua windows (`lua_off.go` is the empty stub) |
-| `internal/demo/desktop_layout.go` | `DesktopLayout` (the layout), `Window`, `Backdrop`, `Bar` |
-| `internal/demo/desktop_layout_test.go` | tests: paint order, raise, move and clamp, resize, close, key routing |
 | `internal/demo/scroll_pane.go` | `ScrollPane`, the text inside each window (shared with `cmd/demo`) |
 
-It adds nothing to the library. These existing files in the root `termforge` package do the rest:
+These files in the root `termforge` package do the rest:
 
 | File | Role here |
 |------|-----------|
+| `desktop_layout.go` | `DesktopLayout` (the layout), `Window`, `Backdrop`, `Bar` |
+| `menu.go`, `popup_layout.go`, `menu_pane.go` | `MenuBar` with its DSL, the `PopupLayout` stack of submenus, and `MenuPane` for a menu inside a window |
+| `dialog.go` | `PopupLayout.Confirm`, the quit message box |
 | `app.go` | the frame loop, event polling, and the chrome list |
 | `row_layout.go` | `RowLayout`: stacks the menu row, the workspace and the status row |
-| `tab.go` | `TabWidget`: calls `BuildLayout` then `Draw` on the desktop |
 | `layout.go`, `widget.go` | the `Layout` and `Widget` interfaces the desktop implements |
 | `canvas.go`, `rect.go`, `grid.go` | drawing and geometry: `WithRect`, `ChildRect`, `NewRect`, `Fill`, `Print` |
 | `scroll_document.go` | the text view behind `ScrollPane` |

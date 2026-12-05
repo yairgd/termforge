@@ -381,7 +381,7 @@ A key binding can invoke the same handler as a colon command (`OnFocusLeft`) wit
 
 1. Add a `Cmd` or nested `Group` where the application builds its tree.
 2. Implement the handler on the application type.
-3. No `CommandID` or `HandleCoreEvents` wiring needed for tree leaves — `Execute()` calls `Action` directly.
+3. No `CommandID` or `SubmitMsg` wiring needed for tree leaves — `Execute()` calls `Action` directly.
 
 ### Key chord
 

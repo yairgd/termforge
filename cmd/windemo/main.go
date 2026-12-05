@@ -1,9 +1,12 @@
 // windemo is the second demo: overlapping, movable windows in the Turbo Vision
-// style. The window arrangement is a termforge.Layout (demo.DesktopLayout) added
-// straight to the app, no tab.
+// style: a menu bar over a termforge.DesktopLayout, both added straight to the
+// app, no tab.
 package main
 
 import (
+	"fmt"
+	"slices"
+
 	tcell "github.com/gdamore/tcell/v2"
 
 	"github.com/yairgd/termforge"
@@ -13,7 +16,12 @@ import (
 
 type windemo struct {
 	*termforge.App
-	desktop *demo.DesktopLayout
+	desktop *termforge.DesktopLayout
+	menu    *termforge.MenuBar
+
+	about, keys, layouts *termforge.Window
+	newCount             int
+	openItems            []*termforge.MenuItem // extra Window > Open entries (Lua build)
 }
 
 func (w *windemo) HandleMouse(ev *tcell.EventMouse) {
@@ -25,18 +33,70 @@ func (w *windemo) HandleTTYResume()                      {}
 
 func (w *windemo) handleKey(ev *tcell.EventKey) bool {
 	switch ev.Key() {
-	case tcell.KeyCtrlQ, tcell.KeyCtrlD, tcell.KeyF10:
-		w.Exit()
+	case tcell.KeyCtrlQ:
+		w.confirmQuit()
+	case tcell.KeyF10:
+		w.menu.Open(0)
 	default:
 		w.desktop.HandleEvent(ev)
 	}
 	return true
 }
 
+// show raises win, adding it back first if it was closed.
+func (w *windemo) show(win *termforge.Window) {
+	if !slices.Contains(w.desktop.Windows(), win) {
+		w.desktop.Add(win)
+	}
+	w.desktop.Raise(win)
+}
+
+func (w *windemo) newWindow() {
+	w.newCount++
+	title := fmt.Sprintf("Window %d", w.newCount)
+	step := w.newCount % 8
+	// The window gets the same menu as the app, on its own first row.
+	bar := w.buildMenu()
+	body := demo.NewScrollPane(title, "opened from File > New window")
+	body.SetClipboard(w.ClipboardIO())
+	w.desktop.Add(&termforge.Window{
+		Title:   title,
+		Rect:    termforge.NewRect(4+3*step, 2+step, 40, 9),
+		Content: termforge.NewMenuPane(bar, body),
+	})
+}
+
+func (w *windemo) confirmQuit() {
+	w.Popups().Confirm("Are you sure you want to quit?", w.Exit)
+}
+
+// buildMenu declares the menu bar; the actions are closures over the app.
+func (w *windemo) buildMenu() *termforge.MenuBar {
+	return termforge.NewMenuBar(
+		termforge.Menu("File",
+			termforge.MenuAction("New window", w.newWindow),
+			termforge.MenuAction("Close window", func() { w.desktop.Remove(w.desktop.Top()) }),
+			termforge.MenuSep(),
+			termforge.MenuAction("Quit  Ctrl-Q", w.confirmQuit),
+		),
+		termforge.Menu("Window",
+			termforge.MenuAction("Next  F6", w.desktop.Cycle),
+			termforge.MenuAction("Zoom", func() { w.desktop.Zoom(w.desktop.Top()) }),
+			termforge.MenuSep(),
+			termforge.Menu("Open", append([]*termforge.MenuItem{
+				termforge.MenuAction("About", func() { w.show(w.about) }),
+				termforge.MenuAction("Keys", func() { w.show(w.keys) }),
+				termforge.MenuAction("Layouts", func() { w.show(w.layouts) }),
+			}, w.openItems...)...),
+		),
+		termforge.MenuAction("About", func() { w.show(w.about) }),
+	)
+}
+
 func main() {
 	bar := tcell.StyleDefault.Foreground(tcell.ColorBlack).Background(tcell.ColorSilver)
 
-	w := &windemo{App: termforge.NewApp(), desktop: demo.NewDesktopLayout()}
+	w := &windemo{App: termforge.NewApp(), desktop: termforge.NewDesktopLayout()}
 	defer w.Close()
 	w.App.Api = w
 
@@ -57,6 +117,7 @@ func main() {
 		"drag ◢    resize it",
 		"[x]        close it",
 		"F6         next window",
+		"F10        menu",
 		"wheel      scroll under the pointer",
 		"Ctrl-Q     quit",
 	)
@@ -64,20 +125,25 @@ func main() {
 		"layout.go",
 		"tile_layout.go   tiling",
 		"row_layout.go  rows + floats",
-		"desktop_layout.go       overlapping windows",
+		"desktop_layout.go  overlapping windows",
+		"menu.go, popup_layout.go  menus",
 	)
-	w.desktop.Add(&demo.Window{Title: "About", Rect: termforge.NewRect(3, 2, 46, 11), Content: about})
-	w.desktop.Add(&demo.Window{Title: "Keys", Rect: termforge.NewRect(30, 7, 42, 11), Content: keys})
-	w.desktop.Add(&demo.Window{Title: "Layouts", Rect: termforge.NewRect(12, 12, 44, 8), Content: files})
+	w.about = &termforge.Window{Title: "About", Rect: termforge.NewRect(3, 2, 46, 11), Content: about}
+	w.keys = &termforge.Window{Title: "Keys", Rect: termforge.NewRect(30, 7, 42, 12), Content: keys}
+	w.layouts = &termforge.Window{Title: "Layouts", Rect: termforge.NewRect(12, 12, 44, 8), Content: files}
+	for _, win := range []*termforge.Window{w.about, w.keys, w.layouts} {
+		w.desktop.Add(win)
+	}
 
 	if err := w.addLuaWindows(); err != nil {
 		panic(err)
 	}
+	w.menu = w.buildMenu() // after the Lua windows, which add menu entries
 
 	// Registration order is the geometry: menu row, desktop, status row.
-	w.AddRowWidget(demo.Bar{Text: " termforge │ windows demo", Style: bar}, 1)
+	w.AddRowWidget(w.menu, 1)
 	w.AddWidget(w.desktop)
-	w.AddRowWidget(demo.Bar{Text: " F6 next │ drag title/◢ │ [x] close │ Ctrl-Q quit", Style: bar}, 1)
+	w.AddRowWidget(termforge.Bar{Text: " F10 menu │ F6 next │ drag title/◢ │ [x] close │ Ctrl-Q quit", Style: bar}, 1)
 
 	w.RegisterModeHandler(platform.ModeNormal, w.handleKey)
 	w.Run()

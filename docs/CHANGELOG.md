@@ -9,6 +9,36 @@ Release history for termforge. Each version is a Go module release, resolvable w
 `go get github.com/yairgd/termforge@vX.Y.Z`; tags are listed on the
 [GitHub releases page](https://github.com/yairgd/termforge/releases).
 
+## v0.16.0
+
+Menus and popups; see the [release notes](https://github.com/yairgd/termforge/releases/tag/v0.16.0). No breaking changes to the published API.
+
+### Menu bar and popups
+
+- `MenuBar`: a Turbo Vision-style menu bar declared with a small DSL (`Menu`, `MenuAction`, `MenuSep`); actions are the application's own closures. A label runs its action or opens a vertical submenu, and submenus nest.
+- `MenuBar` draws its entries with `TabBarWidget`. Both now wrap labels that do not fit onto the next row when the bar is given more than one.
+- `PopupLayout`: a stack of popups. A new one opens in front, closing it brings the previous one forward, and a press outside closes them all. The App owns one (`App.Popups()`), paints it over the widgets and offers it mouse and keys first, so hosts wire nothing.
+- `PopupLayout.Confirm(text, onOK)`: a modal OK / Cancel message box.
+- `MenuPane`: window content with its own menu bar over a content widget; its submenus open over the whole screen.
+- See [Menu bar and popups](WINDOW_MANAGEMENT.md#menu-bar-and-popups).
+
+### Overlapping windows are part of the library
+
+- `DesktopLayout`, `Window`, `Backdrop` and `Bar` moved from `internal/demo` into the root `termforge` package, with exported `Raise`, `Remove`, `Cycle` and `Zoom`.
+
+### Windows demo
+
+- `cmd/windemo` has a menu bar: **File** (new window, close window, quit), **Window** (next, zoom, and an **Open** submenu that raises or reopens a window; with `-tags lua` it lists the Lua windows too) and **About**. Windows made with **File → New window** carry the same menu on their first row.
+- `F10` now opens the menu; `Ctrl-Q` is the only quit key (`F10` and `Ctrl-D` no longer quit). Quitting asks for confirmation.
+
+### Docs
+
+- [Input](INPUT.md), [UI Architecture](UI_ARCHITECTURE.md), [Rendering](RENDERING.md) and [Window Management](WINDOW_MANAGEMENT.md) describe the current event loop (event batches, a paint tick), input routing (popups first, one receiver per mouse event), the application event bus (`platform.EventBus`) and the app lifecycle. They had still described the removed `HandleCoreEvents` loop.
+
+## v0.15.0
+
+- Added `Canvas.DrawBox(runes, style)` with the `BoxSingle` and `BoxDouble` rune sets (`BoxRunes`). It paints a frame around the canvas cell by cell, without joining the pane separators underneath. The completion popup, the help overlay and the demo desktop windows use it instead of their own copies.
+
 ## v0.14.0
 
 ### Layout types renamed (breaking)

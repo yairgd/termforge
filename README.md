@@ -31,8 +31,9 @@ app.Run()
 
 | Area | Pieces |
 |------|--------|
-| **Windowing** | Binary split tree, drag-to-resize separators, `equalalways` rebalancing, named leaf marks, tabs, jump list support |
-| **Chrome** | Command line, wildmenu completion bar, per-pane status lines — all plain widgets, no popup compositor |
+| **Windowing** | Binary split tree, drag-to-resize separators, `equalalways` rebalancing, named leaf marks, tabs, jump list support, overlapping movable windows (`DesktopLayout`) |
+| **Menus** | Turbo Vision-style menu bar with nested submenus, declared with a small Go DSL (`MenuBar`, `PopupLayout`), and a modal OK / Cancel box |
+| **Chrome** | Command line, wildmenu completion bar, per-pane status lines — all plain widgets |
 | **Commands** | Hierarchical command tree, incremental parser, prefix completion, rest-args leaves, dynamic completion callbacks |
 | **Input** | Interaction modes, multi-key sequence trie (`<C-w>h`), mouse selection, CLIPBOARD and PRIMARY integration |
 | **Panes** | `Viewport` over a line buffer, `TableWidget` for columnar lists, `CompositeTerminal` for PTY-backed processes, `ConsolePane` for line REPLs, `LoggerWidget` |
@@ -69,6 +70,9 @@ command. Click a pane to focus it, drag a separator to resize just the two
 adjacent panes, and use the wheel to scroll whatever is under the pointer.
 `:vs` and `:split` add panes; `:close`, `:only` and `:equal` rearrange them.
 
+`go run ./cmd/windemo` is the second demo: overlapping windows under a menu bar
+(`F10`), see [Second demo](docs/DEMO.md#second-demo-overlapping-windows).
+
 [docs/DEMO.md](docs/DEMO.md) explains what the demo shows, how the panes,
 commands and floating window are wired, and which parts are framework
 behavior rather than application code.
@@ -97,6 +101,7 @@ github.com/yairgd/termforge            engine: App, Widget, TileLayout, Canvas, 
                         /devport       serial port helper
                         /lua           optional (-tags lua): embedded C Lua, REPL on a PTY, Go plugin API
 cmd/demo                               runnable example application
+cmd/windemo                            overlapping windows and a menu bar
 internal/demo                          its panes, layout and help window
 ```
 

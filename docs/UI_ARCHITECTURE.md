@@ -151,6 +151,8 @@ classDiagram
 | `CmdWidget` | Vim-style `:` / `/` command line |
 | `TabWidget` | Tab container, one `TileLayout` per tab |
 | `TabBarWidget` | Tab titles on one chrome row, active one highlighted |
+| `DesktopLayout` | Overlapping, movable windows over a backdrop |
+| `MenuBar`, `PopupLayout` | [Menu bar](WINDOW_MANAGEMENT.md#menu-bar-and-popups) and the stack for its submenus and the OK / Cancel box (`Confirm`) |
 
 **Showing a view** swaps the widget on the focused leaf — an O(1) pointer swap, with no split, no new window, and no reload. The tree never learns the concrete widget type, so an application is free to keep singleton views, create panes on demand, or mix both. Applications typically keep a registry of named views and a jump list so the outgoing view can be restored.
 
@@ -160,7 +162,7 @@ classDiagram
 
 **Why an interface, not a base struct?** Go embedding supplies defaults via `BaseWidget`, but the `Widget` interface keeps containers and prototypes independent. Not every widget embeds `BaseWidget`.
 
-**Design decision:** a clickable widget handles its own mouse events and reports the result through a callback set at construction (`Label.OnClick`, `TableWidget.OnRowClick`, `TabWidget.OnSwitch`). The host does not hit-test the widget or track the press itself, so a click has one path from the terminal to the callback.
+**Design decision:** a clickable widget handles its own mouse events and reports the result through a callback set at construction (`Label.OnClick`, `TableWidget.OnRowClick`, `TabWidget.OnSwitch`, a `MenuItem`'s `Action`). The host does not hit-test the widget or track the press itself, so a click has one path from the terminal to the callback.
 
 **Design decision:** widgets receive `Canvas`, not `tcell.Screen`. This prevents accidental full-screen draws and enforces layout boundaries.
 
@@ -379,13 +381,13 @@ flowchart LR
 
 Current `App.Run` loop:
 
-1. `select` — drain `termforge.Event` channel, or poll tcell.
-2. `HandleEvent` — global shortcuts, resize, redraw interrupt; `EventKey` → `AppApi.HandleKey`.
-3. `Draw(Canvas)` on each top-level widget (into shared `frontBuffer`).
+1. Poll a batch of tcell events.
+2. `HandleEvent` — popups first, then the mode handler (keys), chrome rows and `AppApi.HandleMouse` (mouse), resize, interrupts.
+3. `Draw(Canvas)` — the chrome widgets, then the popup stack on top (into the shared `frontBuffer`).
 4. `frontBuffer.Draw(screen)` — diff flush.
 5. `screen.Show()`.
 
-Widget `HandleEvent` is **not** called from `App` — the application's `AppApi` implementation routes keys to widgets after mode and trie processing.
+Input paints at once; other events wait for the next paint tick. `App` gives keys only to the popups and the mode handler: the application's handler routes them on to its widgets.
 
 ---
 
@@ -458,49 +460,51 @@ termforge separates **terminal events** from **domain events**.
 
 | Plane | Type | Handler |
 |-------|------|---------|
-| Terminal | `tcell.Event` | `App.HandleEvent` → `AppApi.HandleKey` / `App.UpdateCanvas` |
-| Domain | `termforge.Event` | **`AppApi.HandleCoreEvents`** — single application dispatch hub |
+| Terminal | `tcell.Event` | `App.HandleEvent` → popups, then mode handlers / `AppApi.HandleMouse` / `App.UpdateCanvas` |
+| Application | any Go value | `platform.EventBus`: typed `Subscribe` / `Publish`, on the UI thread |
 
 ### Terminal dispatch (current)
 
 ```mermaid
 flowchart TB
-    Select["App.Run select loop"]
-    Poll["PollEvent · tcell"]
-    Bus["<- events · termforge.Event"]
+    Run["App.Run · UI thread"]
+    Poll["pollEventBatch · PollEvent"]
+    Batch["handleUIEventBatch<br/>keys, mouse, resize, then interrupts"]
     TermHandler["App.HandleEvent"]
-    HandleKey["AppApi.HandleKey"]
+    Popups["App.popups · PopupLayout<br/>menus, Confirm box"]
+    Rows["RowLayout.HandleRowMouse<br/>fixed chrome rows"]
+    HostMouse["AppApi.HandleMouse"]
+    Modes["mode handler · RegisterModeHandler"]
     Resize["App.UpdateCanvas"]
-    Router["AppApi impl · AppState.Mode()"]
-    Trie["Trie.SearchPartial"]
-    Widgets["TabWidget / CmdWidget"]
-    Core["HandleCoreEvents"]
-    Draw["Draw all widgets"]
+    Int["AppApi.HandleInterrupt"]
+    Draw["App.Draw<br/>widgets, then popups on top"]
     Flush["Grid → Screen"]
 
-    Select --> Poll
-    Select --> Bus
-    Poll --> TermHandler
-    TermHandler -->|"EventKey"| HandleKey --> Router
+    Run --> Poll --> Batch
+    Batch --> TermHandler
+    TermHandler -->|"EventKey / EventMouse"| Popups
+    Popups -->|"no popup, or key not used"| Modes
+    Popups -->|"mouse not taken"| Rows
+    Rows -->|"not on a fixed row"| HostMouse
     TermHandler -->|"EventResize"| Resize
-    Router --> Trie
-    Router --> Widgets --> Draw --> Flush
-    Bus --> Core
+    TermHandler -->|"EventInterrupt · PostInterrupt"| Int
+    Batch -->|"input: now · otherwise paint tick"| Draw --> Flush
 ```
 
-*Source: [`diagrams/input_routing.mermaid`](diagrams/input_routing.mermaid)*
+`Run` polls a batch of tcell events and handles keys, mouse and resize before interrupts, so
+input is never stuck behind a flood of worker output. Input paints at once; anything else is
+painted on the next tick of the paint ticker. Workers never touch widgets: they call
+`PostInterrupt(payload)`, which reaches `AppApi.HandleInterrupt` on the UI thread.
 
-The main loop uses `select` with a `default` branch: drain pending `termforge.Event` messages first, otherwise poll tcell. This keeps domain dispatch responsive without blocking keyboard input.
-
-Global keys handled by `App`:
+Handled by `App` itself:
 
 | Key / event | Action |
 |-------------|--------|
-| `Ctrl+D` | Exit application |
+| Any key or mouse event while a popup is open | Offered to the [popup stack](WINDOW_MANAGEMENT.md#menu-bar-and-popups) first |
 | `EventResize` | `UpdateCanvas()` — reallocates the grid and rebuilds the chrome rects |
-| `EventInterrupt` | Redraw request (`termforge-redraw`) |
+| `EventInterrupt` | Redraw and frame requests (`RequestRedraw`, `RequestFrame`); any other payload goes to `HandleInterrupt` |
 
-Application keys handled by the `AppApi` implementation (`HandleKey`). A Vim-style application typically binds:
+Application keys go to the handler the application registered for the current mode (`RegisterModeHandler`). A Vim-style application typically binds:
 
 | Key / context | Action |
 |---------------|--------|
@@ -512,40 +516,55 @@ Application keys handled by the `AppApi` implementation (`HandleKey`). A Vim-sty
 | Other keys (normal mode) | Trie partial match, then `TabWidget.HandleEvent` |
 | All keys (command / search mode) | `CmdWidget.HandleEvent` |
 
-### Domain event bus
+### Application event bus
 
-Any subsystem can publish to `App.events` (`Events() chan termforge.Event`). The bus is **not** broadcast to widgets — every event is delivered to the application:
+`platform.EventBus` carries the application's own messages. It is typed: a handler subscribes to
+one Go type and gets every value of that type. It is **not** broadcast to widgets; only code
+that subscribed sees an event. It runs on the UI thread only.
 
 ```go
-type AppApi interface {
-    HandleCoreEvents(ev Event)          // all domain events land here
-    HandleKey(ev *tcell.EventKey)       // mode routing, trie, widget dispatch
+ctx := platform.NewAppContext()            // Bus + Log, handed to widgets
+platform.Subscribe(ctx.Bus, func(m termforge.SubmitMsg) { ... })
+platform.Publish(ctx.Bus, termforge.SubmitMsg{Text: line})
+```
+
+A widget built on `BaseWidget` publishes with `Publish(ev)`, which dispatches on its
+`Ctx.Bus`.
+
+**Producers in termforge:**
+
+| Producer | Message | How it arrives |
+|----------|---------|----------------|
+| `CmdWidget` | `SubmitMsg` (a line the command tree does not know) | `postInterrupt` → `HandleInterrupt` → the app dispatches it |
+| `CmdWidget` | `CompletionMsg` (Tab) | same path |
+| `CmdWidget` | `SearchTextChangedMsg` (live `/` search) | same path |
+| Widgets on `BaseWidget` | the application's own types | `BaseWidget.Publish`, directly on the UI thread |
+
+A line the command tree does know does not use the bus: Enter runs the leaf `Action` through
+the handler set with `CmdWidget.SetOnExecute`. See
+[COMMAND_SYSTEM.md](COMMAND_SYSTEM.md#cmdwidget-integration).
+
+### From other goroutines
+
+Workers (PTY readers, background jobs) never touch widgets or the bus. They call
+`App.PostInterrupt(payload)`, which queues a tcell `EventInterrupt`; the payload reaches
+`AppApi.HandleInterrupt` on the UI thread, where the application updates its state or
+dispatches the payload on the bus:
+
+```go
+func (a *DemoApp) HandleInterrupt(ev *tcell.EventInterrupt) {
+    switch ev.Data().(type) {
+    case termforge.SubmitMsg:
+        a.ctx.Bus.Dispatch(ev.Data())
+    }
 }
 ```
 
-**Current producers:**
+Raw pane bytes take a separate path: `WireTTY` → `CompositeTerminal`, coalesced and painted
+on the next frame.
 
-| Producer | Event | Example |
-|----------|-------|---------|
-| `CmdWidget` | `SubmitMsg` | User pressed Enter on `:quit` |
-| Application services | own message types | Background producers publish onto the same bus |
-| Other widgets | TBD | Publish via shared channel or an injected emitter |
-
-**Example flow (`CmdWidget` → app):**
-
-1. User types `:quit`, presses Enter.
-2. `CmdWidget` `Parse`s the line on the command tree.
-3. `onExecute` → app `ExecuteParsed()` → leaf `Action` (e.g. quit).
-
-See [COMMAND_SYSTEM.md](COMMAND_SYSTEM.md#cmdwidget-integration).
-
-### Async terminal events
-
-Background producers use `tcell.NewEventInterrupt` to inject messages into the main loop. This avoids locking the screen from reader threads — a common tcell pattern.
-
-**Current:** structured application messages travel on the domain bus; raw pane bytes use **`WireTTY`** → `CompositeTerminal`.
-
-**Design decision:** prefer `EventInterrupt` for tcell wakeups today; domain bus for application-level reactions.
+**Design decision:** one way onto the UI thread (`PostInterrupt`), and the bus only on that
+thread, so no widget needs a lock.
 
 ---
 
@@ -558,29 +577,27 @@ sequenceDiagram
     participant Screen as tcell.Screen
 
     Main->>App: NewApp()
-    App->>Screen: Init, EnableMouse
-    Main->>App: InitB · AddWidget tab + cmdWidget
-    loop until exit
-        App->>Screen: select: drain termforge.Event OR PollEvent
-        alt termforge.Event on bus
-            App->>App: HandleCoreEvents(ev)
-        else tcell event
-            App->>App: HandleEvent · HandleKey / UpdateCanvas
-            App->>App: Draw + frontBuffer.Draw + Show
-        end
+    App->>Screen: Init, EnableMouse, EnablePaste
+    Main->>App: Api = host · AddRowWidget / AddWidget · RegisterModeHandler
+    Main->>App: Run()
+    loop until Exit
+        App->>Screen: poll a batch of events
+        App->>App: HandleEvent: keys, mouse, resize, then interrupts
+        App->>App: Draw: widgets, then popups
+        App->>Screen: flush the grid, Show
     end
-    Main->>App: Close / Fini
+    Main->>App: Close: DisableMouse, Fini
 ```
 
-`AppApi` is implemented by the application:
+The application implements `AppApi`:
 
-- `HandleKey` — mode routing, trie dispatch, widget `HandleEvent`.
-- `HandleCoreEvents` — **all** domain events from the bus.
+- `HandleMouse` — every mouse event the popups and fixed chrome rows did not take.
+- `HandleInterrupt` — payloads from `PostInterrupt`.
+- `HandleTTYResume` — after `Suspend` / `Resume` or `RunForeground`, to reset in-pane terminals.
 
-Resize needs no application hook: `App` reallocates the grid and the layouts recompute
-their geometry from the new canvas.
-
-`AppAPI` in `app_api.go` (`Publish`, `RequestRedraw`, …) is a separate planned surface for widgets; not yet wired everywhere.
+Keys do not go through `AppApi`: the application registers one handler per mode with
+`RegisterModeHandler`. Resize needs no hook either: `App` reallocates the grid and the layouts
+recompute their geometry from the new canvas.
 
 ---
 

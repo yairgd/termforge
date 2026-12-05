@@ -20,6 +20,7 @@ termforge organizes panes through a **Workspace** containing a recursive **split
 - [Tab is a generic Layout container](#tab-is-a-generic-layout-container)
 - [A Layout is a window manager](#a-layout-is-a-window-manager)
   - [The three window managers](#the-three-window-managers)
+  - [Menu bar and popups](#menu-bar-and-popups)
 - [Tab management](#tab-management)
 - [Command line](#command-line)
 - [Per-pane status line](#per-pane-status-line)
@@ -109,7 +110,7 @@ For an overlay:
 3. Own keys with a `platform.Mode` (like `ModeCompletion`), not with tree position.
 4. Paint the frame with `SetContent`, never `DrawHorizontalLocal` / `DrawVerticalLocal`: those run border composition and would fuse the window frame into the pane separators underneath.
 
-Do **not** introduce a separate popup/z-order system. Registration order is the z-order, and a floating widget already costs no layout space.
+A single overlay needs nothing more: registration order is its z-order, and a floating widget costs no layout space. Windows that stack among themselves, such as nested submenus, go in the App's [popup stack](#menu-bar-and-popups).
 
 ---
 
@@ -429,7 +430,7 @@ come from and how events are routed.
 - *Input:* it forwards events to every child. That suits chrome rows that each ignore what is not theirs, and it is the one place broadcasting is acceptable.
 
 **`DesktopLayout`: a floating (stacking) window manager**, the Turbo Vision style. It lives in
-`internal/demo/desktop_layout.go` and runs in `cmd/windemo`.
+`desktop_layout.go` and runs in `cmd/windemo`.
 - *Placement:* the rects are stored state that the user changes by dragging. `BuildLayout` only pulls them back inside the area after a resize.
 - *Stacking:* the slice order, last is on top. Clicking a window raises it.
 - *Input:* it hit-tests from the top window down. The title row starts a move (a double-click zooms the window to the full area and back), the `◢` corner a resize, `[x]` closes. A click inside the frame, and every key, goes to **one** window's content only.
@@ -445,11 +446,14 @@ come from and how events are routed.
 | On resize | rebuilt from ratios | rebuilt from registration | clamped inside the area |
 | Used for | `cmd/demo` workspace | `App` chrome | `cmd/windemo` |
 
+`PopupLayout` is a `Layout` too, but not a way to arrange a workspace: it is the stack of
+transient windows over it, see [Menu bar and popups](#menu-bar-and-popups).
+
 ### How they nest
 
 Layouts are widgets, so they stack. In `cmd/demo` the frame is
 `App → RowLayout → TabWidget → TileLayout`, and in `cmd/windemo` it is
-`App → RowLayout → TabWidget → DesktopLayout`. The `App`'s `RowLayout` is the outer window
+`App → RowLayout → DesktopLayout`. The `App`'s `RowLayout` is the outer window
 manager (tab bar, workspace, status bands), and the tab's layout is the inner one for the
 workspace. A leaf of a `TileLayout` can hold another layout in turn.
 
@@ -462,7 +466,7 @@ A new arrangement needs only the `Layout` interface (`HandleEvent`, `Draw`,
 2. `Draw`: paint the children in stacking order, each into `c.WithRect(its rect)`.
 3. `HandleEvent`: route. Do not broadcast unless the children cannot overlap and each ignores foreign events.
 
-The overlapping-windows layout needs no library change, because it uses only the exported
+The overlapping-windows layout uses only the exported
 `Layout` interface, `Canvas.WithRect`, `Canvas.ChildRect` and `NewRect`:
 
 ```go
@@ -486,13 +490,64 @@ func (d *DesktopLayout) Draw(c termforge.Canvas) {
 }
 ```
 
-It is hosted like any other layout, as the content of a tab:
+It is hosted like any other widget, alone or as the content of a tab:
 
 ```go
 app.AddWidget(termforge.NewTabWidget("desktop", desktop))
 ```
 
 Run it with `task run:windemo`; see [DEMO.md](DEMO.md#second-demo-overlapping-windows).
+
+### Menu bar and popups
+
+`MenuBar` is declared with a small DSL. The actions are ordinary closures, so they see the
+application's state:
+
+```go
+menu := termforge.NewMenuBar(
+    termforge.Menu("File",
+        termforge.MenuAction("New window", app.newWindow),
+        termforge.MenuSep(),
+        termforge.MenuAction("Quit", app.Exit)),
+    termforge.MenuAction("About", func() { app.showAbout() }), // no submenu
+)
+
+app.AddRowWidget(menu, 1) // with more rows, labels that do not fit wrap onto them
+app.AddWidget(desktop)
+```
+
+Submenus open in the App's popup stack (`app.Popups()`, a `PopupLayout`): each new submenu is
+pushed in front, closing it brings the previous one forward, and a press outside closes them
+all. There is nothing to wire: the App paints the stack over the widgets and offers it every
+mouse event and key first.
+
+- While a menu is open it takes the arrows, `Enter`, `Esc` and typed runes. Any other key,
+  such as `Ctrl-Q`, closes it and reaches the application.
+- A press on a menu label, of this bar or another, switches menus in one click.
+
+`menu.Open(0)` opens an entry from a key such as `F10`.
+
+The same stack holds a modal message box. `Enter` chooses the highlighted button (OK first),
+the arrows or `Tab` switch, `Esc` cancels, and clicks outside it are ignored:
+
+```go
+app.Popups().Confirm("Are you sure you want to quit?", app.Exit)
+```
+
+A window can have a menu of its own. `MenuPane` is window content with a bar on the top row
+and any widget below it; its submenus open over the whole screen:
+
+```go
+bar := termforge.NewMenuBar(items...)
+desktop.Add(&termforge.Window{Title: "doc", Rect: r, Content: termforge.NewMenuPane(bar, body)})
+```
+
+```text
+Window
+└── MenuPane (a RowLayout)
+    ├── row 0    MenuBar
+    └── the rest content widget
+```
 
 ## Tab management
 
@@ -553,7 +608,7 @@ a.AddRowWidget(a.tabBar, 1)
 a.AddWidget(a.tab)
 ```
 
-It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Each title is a `Label`, and the App routes a press on a fixed chrome row (`AddRowWidget`) to that row before the host's `HandleMouse` sees it (`RowLayout.HandleRowMouse`), so the host has no tab-bar code. The bar forwards the event to its labels, and the label under the pointer switches the tab. A click on the bare part of the bar does nothing.
+It reads the titles and the active index off the `TabWidget` on every paint, so adding a tab or switching one in needs nothing kept in sync. Each title is a `Label`, and the App routes a press on a fixed chrome row (`AddRowWidget`) to that row before the host's `HandleMouse` sees it (`RowLayout.HandleRowMouse`), so the host has no tab-bar code. The bar forwards the event to its labels, and the label under the pointer switches the tab. A click on the bare part of the bar does nothing. Registered with more than one row (`AddRowWidget(bar, 2)`), the bar wraps labels that do not fit onto the next one. `MenuBar` draws its entries with the same widget.
 
 `TabWidget.OnSwitch` runs after any switch (bar click, `gt` / `gT`, `:b`), so a host that must react, for example to re-sync its mode, sets one hook instead of calling its sync code after each path. It may run before the caller moves focus inside the new tab.
 
@@ -586,12 +641,13 @@ The **CmdLine** is a top-level band for **Vim-style `:` commands**, distinct fro
 
 - Vim-style `:` activation and drawing on the bottom line (row `H-1` of the terminal).
 - Command history (`termforge.History`) — Up/Down navigation.
-- Tab completion (`termforge.AutoCompleter`) — command name only.
-- **`SubmitMsg` on the event bus** — resolved `CommandID` + args; app dispatches in `HandleCoreEvents`.
+- Tab completion from the command tree (`CommandParser`).
+- Enter runs the parsed command's leaf `Action`. `Esc` and a line the tree does not know reach the
+  app as `SubmitMsg` (`CmdExitMode`, `CmdUnknown`) through `PostInterrupt` and its event bus.
 
 Command mode is entered by the **application** (`:` → `ModeCommand`, `CmdWidget.Activate()`), not by `CmdWidget` alone. `Esc` returns to normal mode at the app layer.
 
-**Current state:** `:quit` / `:q` exits the debug session (same as Ctrl-D). `:close` removes the focused pane/split. Split commands (`:vs`, `:split`) partially wired. Unknown commands emit `termforge.CmdUnknown`.
+**In the demo:** `:quit` closes the focused pane and exits on the last one; `:q!` and `Ctrl-D` exit at once. `:close` removes the focused pane, and `:vs` / `:split` add one. Unknown commands reach the app as `SubmitMsg{CmdID: CmdUnknown}`.
 
 **Design decision:** keep the CmdLine separate from any in-pane console because:
 

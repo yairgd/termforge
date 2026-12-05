@@ -160,3 +160,18 @@ func TestTabBarPaintsTitlesAndMarksTheActiveOne(t *testing.T) {
 		}
 	}
 }
+
+// Given a second row, a label that does not fit moves to it and stays clickable.
+func TestTabBarWrapsToNextRow(t *testing.T) {
+	tabs, _, _ := twoTabs()
+	bar := NewTabBarWidget(tabs)
+	g := NewGrid(12, 2)
+	bar.Draw(NewCanvas(g).WithRect(NewRect(0, 0, 12, 2)))
+	if got := rowText(g, 1, 11); got != " 2 columns " {
+		t.Fatalf("second row = %q", got)
+	}
+	bar.HandleEvent(press(3, 1))
+	if tabs.ActiveIndex() != 1 {
+		t.Fatal("click on the wrapped label did not switch tabs")
+	}
+}

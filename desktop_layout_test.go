@@ -1,4 +1,4 @@
-package demo
+package termforge
 
 import (
 	"strings"
@@ -6,9 +6,21 @@ import (
 	"time"
 
 	tcell "github.com/gdamore/tcell/v2"
-
-	"github.com/yairgd/termforge"
 )
+
+func newTestCanvas(w, h int) (*Grid, Canvas) {
+	g := NewGrid(w, h)
+	g.popups = &PopupLayout{} // what an App gives its grid
+	return g, NewCanvas(g).WithRect(NewRect(0, 0, w, h))
+}
+
+func rowText(g *Grid, y, w int) string {
+	var b strings.Builder
+	for x := 0; x < w; x++ {
+		b.WriteRune(g.Cells[x][y].Rune)
+	}
+	return b.String()
+}
 
 // keyProbe records the keys it receives.
 type keyProbe struct{ keys int }
@@ -18,20 +30,20 @@ func (p *keyProbe) HandleEvent(ev tcell.Event) {
 		p.keys++
 	}
 }
-func (p *keyProbe) Draw(c termforge.Canvas) { c.Fill('.', tcell.StyleDefault) }
+func (p *keyProbe) Draw(c Canvas) { c.Fill('.', tcell.StyleDefault) }
 
 func mouse(d *DesktopLayout, x, y int, b tcell.ButtonMask) {
 	d.HandleEvent(tcell.NewEventMouse(x, y, b, 0))
 }
 
 // testDesktop is two overlapping windows on a 60x20 area; "b" is on top.
-func testDesktop() (*DesktopLayout, *keyProbe, *keyProbe, termforge.Canvas, *termforge.Grid) {
+func testDesktop() (*DesktopLayout, *keyProbe, *keyProbe, Canvas, *Grid) {
 	g, c := newTestCanvas(60, 20)
 	a, b := &keyProbe{}, &keyProbe{}
 	d := NewDesktopLayout()
 	d.BuildLayout(c)
-	d.Add(&Window{Title: "a", Rect: termforge.NewRect(2, 2, 20, 8), Content: a})
-	d.Add(&Window{Title: "b", Rect: termforge.NewRect(10, 5, 20, 8), Content: b})
+	d.Add(&Window{Title: "a", Rect: NewRect(2, 2, 20, 8), Content: a})
+	d.Add(&Window{Title: "b", Rect: NewRect(10, 5, 20, 8), Content: b})
 	return d, a, b, c, g
 }
 

@@ -25,6 +25,7 @@ type AppApi interface {
 type App struct {
 	Api     AppApi
 	widgets RowLayout
+	popups  PopupLayout // over all widgets; gets mouse and keys first
 	screen  tcell.Screen
 	exit    bool
 	// cmdline owns paste in command mode wherever it is placed — a chrome row
@@ -113,7 +114,17 @@ func (app *App) RegisterModeHandler(mode platform.Mode, h KeyHandler) {
 	app.modeHandlers[mode] = h
 }
 
+// Popups is the screen-wide popup stack. The App paints it over the widgets and
+// offers it input before anything else; menu bars open their submenus in it.
+func (app *App) Popups() *PopupLayout { return &app.popups }
+
 func (app *App) HandleKey(ev *tcell.EventKey) {
+	if app.popups.Open() {
+		app.layoutDirty = true // a closed popup must be painted away
+		if app.popups.HandleKey(ev) {
+			return
+		}
+	}
 	if h, ok := app.modeHandlers[app.appState.Mode()]; ok {
 		if h(ev) {
 			return
@@ -419,6 +430,7 @@ func (app *App) UpdateCanvas() Canvas {
 	app.screen.Sync()
 	w, h := app.screen.Size()
 	app.frontBuffer = NewGrid(w, h)
+	app.frontBuffer.popups = &app.popups
 	app.canvas = Canvas{rect: NewRect(0, 0, w, h), grid: app.frontBuffer}
 	// Mouse routing hit-tests widget rects between frames, so the new geometry
 	// has to be there before the first paint on the resized canvas.
@@ -439,6 +451,7 @@ func (app *App) Draw(c Canvas) {
 
 	app.widgets.BuildLayout(c)
 	app.widgets.Draw(c)
+	app.popups.Draw(c) // after the widgets: popups paint over them
 	if app.mouseActive && !c.grid.nativeCursorSet {
 		c.grid.ShowCursor(app.mouseX, app.mouseY)
 	}
@@ -492,6 +505,10 @@ func (a *App) HandleEvent(ev tcell.Event) {
 			a.mouseActive = false
 		} else if e.Buttons() == tcell.ButtonNone {
 			a.mouseActive = true
+		}
+		if a.popups.HandleMouse(e) {
+			a.layoutDirty = true // a closed popup must be painted away
+			return
 		}
 		if a.routeChromeMouse(e) {
 			return

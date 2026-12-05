@@ -34,12 +34,12 @@ func (w *windemo) addLuaWindows() error {
 	}
 	tree.FocusWidget(pane)
 
-	w.desktop.Add(&demo.Window{
+	console := &termforge.Window{
 		Title:   "Lua",
 		Rect:    termforge.NewRect(8, 1, 70, 24),
 		Content: tree,
-	})
-	w.desktop.Add(&demo.Window{
+	}
+	about := &termforge.Window{
 		Title: "About Lua",
 		Rect:  termforge.NewRect(20, 4, 54, 14),
 		Content: demo.NewScrollPane("about lua",
@@ -57,6 +57,10 @@ func (w *windemo) addLuaWindows() error {
 			"cmd/windemo/lua_on.go        split-tree window",
 			"docs/LUA.md                  full docs",
 		),
-	})
+	}
+	for _, win := range []*termforge.Window{console, about} {
+		w.desktop.Add(win)
+		w.openItems = append(w.openItems, termforge.MenuAction(win.Title, func() { w.show(win) }))
+	}
 	return nil
 }

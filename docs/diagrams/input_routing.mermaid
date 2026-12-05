@@ -1,23 +1,30 @@
 flowchart TB
-    Select["App.Run select loop"]
-    Poll["PollEvent · tcell"]
-    Bus["<- events · termforge.Event"]
+    Select["App.Run · UI thread"]
+    Poll["pollEventBatch · PollEvent"]
+    Batch["handleUIEventBatch"]
     TermHandler["App.HandleEvent"]
+    Popups["App.popups · PopupLayout<br/>menus, Confirm box"]
+    Rows["RowLayout.HandleRowMouse<br/>fixed chrome rows"]
+    HostMouse["AppApi.HandleMouse"]
     HandleKey["AppApi.HandleKey"]
     Resize["App.UpdateCanvas"]
-    Router["AppApi impl · AppState.Mode()"]
+    HandleInt["HandleInterrupt → EventBus"]
+    Router["Application · AppState.Mode()"]
     Trie["Trie.SearchPartial"]
     Tab["TabWidget.HandleEvent"]
     Cmd["CmdWidget.HandleEvent"]
-    Core["HandleCoreEvents"]
+    Comp["CompletionView"]
 
-    Select --> Poll
-    Select --> Bus
-    Poll --> TermHandler
-    TermHandler -->|"EventKey"| HandleKey --> Router
+    Select --> Poll --> Batch
+    Batch -->|"EventKey / Mouse / Resize"| TermHandler
+    Batch -->|"EventInterrupt"| HandleInt
+    TermHandler -->|"EventKey / EventMouse"| Popups
+    Popups -->|"no popup, or key not used"| HandleKey --> Router
+    Popups -->|"mouse not taken"| Rows
+    Rows -->|"not on a fixed row"| HostMouse
     TermHandler -->|"EventResize"| Resize
     Router -->|"ModeNormal"| Trie
     Router -->|"ModeNormal"| Tab
-    Router -->|"ModeNormal · colon"| Cmd
+    Router -->|"ModeInsert"| Tab
     Router -->|"ModeCommand"| Cmd
-    Bus --> Core
+    Router -->|"ModeCompletion"| Comp
