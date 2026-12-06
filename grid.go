@@ -60,6 +60,8 @@ func (g *Grid) SetContent(
 	cell := &g.Cells[x][y]
 	cell.Style = style
 	cell.Rune = ch
+	// An explicit rune replaces any border edges drawn here earlier.
+	cell.Up, cell.Down, cell.Left, cell.Right = false, false, false, false
 }
 
 func (g *Grid) Print(
@@ -109,7 +111,8 @@ func (g *Grid) DrawVertical(
 	x,
 	y1,
 	y2 int,
-	bold bool,
+	line Line,
+	style tcell.Style,
 ) {
 
 	for y := y1; y < y2; y++ {
@@ -121,9 +124,12 @@ func (g *Grid) DrawVertical(
 
 		c := &g.Cells[x][y]
 
+		// The first line to claim a cell sets its weight and colour.
+		if !c.IsBorder() {
+			c.Line = line
+			c.Style = style
+		}
 		c.Rune = 0
-		c.Style = tcell.StyleDefault
-		c.Bold = bold
 
 		if y == y1 {
 			c.Down = true
@@ -140,7 +146,8 @@ func (g *Grid) DrawHorizontal(
 	y,
 	x1,
 	x2 int,
-	bold bool,
+	line Line,
+	style tcell.Style,
 ) {
 
 	for x := x1; x < x2; x++ {
@@ -152,9 +159,12 @@ func (g *Grid) DrawHorizontal(
 
 		c := &g.Cells[x][y]
 
+		// The first line to claim a cell sets its weight and colour.
+		if !c.IsBorder() {
+			c.Line = line
+			c.Style = style
+		}
 		c.Rune = 0
-		c.Style = tcell.StyleDefault
-		c.Bold = bold
 
 		if x == x1 {
 			c.Right = true

@@ -161,13 +161,15 @@ func (c Canvas) DrawVerticalLocal(
 	x,
 	y1,
 	y2 int,
-	bold bool,
+	line Line,
+	style tcell.Style,
 ) {
 	c.grid.DrawVertical(
 		c.ScreenX(x),
 		c.ScreenY(y1),
 		c.ScreenY(y2),
-		bold,
+		line,
+		style,
 	)
 }
 
@@ -175,13 +177,15 @@ func (c Canvas) DrawHorizontalLocal(
 	y,
 	x1,
 	x2 int,
-	bold bool,
+	line Line,
+	style tcell.Style,
 ) {
 	c.grid.DrawHorizontal(
 		c.ScreenY(y),
 		c.ScreenX(x1),
 		c.ScreenX(x2),
-		bold,
+		line,
+		style,
 	)
 }
 

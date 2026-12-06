@@ -131,11 +131,17 @@ func (d *DesktopLayout) Draw(c Canvas) {
 }
 
 func drawWindowFrame(c Canvas, title string, active bool) {
-	style, box := frameInactive, BoxSingle
+	style, line := frameInactive, LineSingle
 	if active {
-		style, box = frameActive, BoxDouble
+		style, line = frameActive, LineDouble
 	}
-	drawFrame(c, box, style, 6, title) // 6: right of the [x]
+	// Same border cells as the tile separators: edges meeting in a cell pick the corner/T glyph.
+	w, h := c.W(), c.H()
+	c.DrawHorizontalLocal(0, 0, w, line, style)
+	c.DrawHorizontalLocal(h-1, 0, w, line, style)
+	c.DrawVerticalLocal(0, 0, h, line, style)
+	c.DrawVerticalLocal(w-1, 0, h, line, style)
+	c.Print(6, 0, style.Bold(true), " "+title+" ") // 6: right of the [x]
 	c.SetContent(c.W()-1, c.H()-1, '◢', style)
 }
 

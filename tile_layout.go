@@ -50,6 +50,19 @@ type TileLayout struct {
 	statusSel  statusSel
 
 	geom map[*Node]layoutGeom
+
+	// sepLine is the separator weight: double while the layout is the active
+	// window's content (see SetFocused), single otherwise.
+	sepLine Line
+}
+
+// SetFocused is called by DesktopLayout (via MenuPane) with the window's active
+// state; a top-level TileLayout never gets it, so its separators stay single.
+func (l *TileLayout) SetFocused(active bool) {
+	l.sepLine = LineSingle
+	if active {
+		l.sepLine = LineDouble
+	}
 }
 
 // SetStatusClipboard wires copy for status-band mouse selection.
@@ -804,14 +817,14 @@ func (l *TileLayout) redrawGrid(node *Node, c Canvas) {
 		leftW, _, r1, r2 := verticalSplitRects(node, c)
 		// Extend ±1 so this bar meets parent horizontal separators
 		// (otherwise it stops on the pane edge and never shares a cell).
-		c.DrawVerticalLocal(leftW, -1, c.H()+1, false)
+		c.DrawVerticalLocal(leftW, -1, c.H()+1, l.sepLine, tcell.StyleDefault)
 		l.redrawGrid(node.First, c.WithRect(r1))
 		l.redrawGrid(node.Second, c.WithRect(r2))
 
 	case Horizontal:
 		topH, _, r1, r2 := horizontalSplitRects(node, c)
 		// Extend ±1 so this bar meets parent vertical separators.
-		c.DrawHorizontalLocal(topH, -1, c.W()+1, false)
+		c.DrawHorizontalLocal(topH, -1, c.W()+1, l.sepLine, tcell.StyleDefault)
 		l.redrawGrid(node.First, c.WithRect(r1))
 		l.redrawGrid(node.Second, c.WithRect(r2))
 	}
@@ -932,7 +945,7 @@ func (l *TileLayout) buildLayout(node *Node, c Canvas) {
 			l.buildLayout(l.collapseChild(node), c)
 			return
 		}
-		c.DrawVerticalLocal(leftW, -1, c.H()+1, false)
+		c.DrawVerticalLocal(leftW, -1, c.H()+1, l.sepLine, tcell.StyleDefault)
 		l.geom[node] = layoutGeom{
 			layoutRect: c.Rect(),
 			sepRect:    NewRect(c.ScreenX(leftW), c.ScreenY(0), 1, c.H()),
@@ -953,7 +966,7 @@ func (l *TileLayout) buildLayout(node *Node, c Canvas) {
 			l.buildLayout(l.collapseChild(node), c)
 			return
 		}
-		c.DrawHorizontalLocal(topH, -1, c.W()+1, false)
+		c.DrawHorizontalLocal(topH, -1, c.W()+1, l.sepLine, tcell.StyleDefault)
 		l.geom[node] = layoutGeom{
 			layoutRect: c.Rect(),
 			sepRect:    NewRect(c.ScreenX(0), c.ScreenY(topH), c.W(), 1),

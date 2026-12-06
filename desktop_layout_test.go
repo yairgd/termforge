@@ -51,6 +51,9 @@ func TestDesktopLayoutTopWindowPaintsOverLower(t *testing.T) {
 	d, _, _, c, g := testDesktop()
 	d.Draw(c)
 	// (12,6) is inside both windows; the top one has the double frame corner at (10,5).
+	// Frame corners are edges until Grid.Draw resolves them to glyphs.
+	g.Cells[10][5].EdgesToRune()
+	g.Cells[2][2].EdgesToRune()
 	if r := g.Cells[10][5].Rune; r != '╔' {
 		t.Fatalf("top window corner = %q, want ╔", r)
 	}

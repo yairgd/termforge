@@ -4,13 +4,23 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+// Line is the weight of a border line; a cell has one weight, so lines of
+// different weights meeting in a cell are drawn with the first one's glyphs.
+type Line uint8
+
+const (
+	LineSingle Line = iota
+	LineBold
+	LineDouble
+)
+
 type Cell struct {
 	Up    bool
 	Down  bool
 	Left  bool
 	Right bool
 	Rune  rune
-	Bold  bool
+	Line  Line // weight of the border glyph
 	Style tcell.Style
 }
 
@@ -39,96 +49,63 @@ func (c *Cell) EdgesToRune() {
 	// Cross
 	case c.Up && c.Down && c.Left && c.Right:
 
-		if c.Bold {
-			c.Rune = '╋'
-		} else {
-			c.Rune = '┼'
-		}
+		c.Rune = c.pick('┼', '╋', '╬')
 
 	// T junctions
 	case c.Up && c.Down && c.Right && !c.Left:
 
-		if c.Bold {
-			c.Rune = '┣'
-		} else {
-			c.Rune = '├'
-		}
+		c.Rune = c.pick('├', '┣', '╠')
 
 	case c.Up && c.Down && c.Left && !c.Right:
 
-		if c.Bold {
-			c.Rune = '┫'
-		} else {
-			c.Rune = '┤'
-		}
+		c.Rune = c.pick('┤', '┫', '╣')
 
 	case c.Left && c.Right && c.Down && !c.Up:
 
-		if c.Bold {
-			c.Rune = '┳'
-		} else {
-			c.Rune = '┬'
-		}
+		c.Rune = c.pick('┬', '┳', '╦')
 
 	case c.Left && c.Right && c.Up && !c.Down:
 
-		if c.Bold {
-			c.Rune = '┻'
-		} else {
-			c.Rune = '┴'
-		}
+		c.Rune = c.pick('┴', '┻', '╩')
 
 	// Corners
 	case c.Left && c.Down && !c.Up && !c.Right:
 
-		if c.Bold {
-			c.Rune = '┓'
-		} else {
-			c.Rune = '┐'
-		}
+		c.Rune = c.pick('┐', '┓', '╗')
 
 	case c.Right && c.Down && !c.Up && !c.Left:
 
-		if c.Bold {
-			c.Rune = '┏'
-		} else {
-			c.Rune = '┌'
-		}
+		c.Rune = c.pick('┌', '┏', '╔')
 
 	case c.Right && c.Up && !c.Down && !c.Left:
 
-		if c.Bold {
-			c.Rune = '┗'
-		} else {
-			c.Rune = '└'
-		}
+		c.Rune = c.pick('└', '┗', '╚')
 
 	case c.Left && c.Up && !c.Down && !c.Right:
 
-		if c.Bold {
-			c.Rune = '┛'
-		} else {
-			c.Rune = '┘'
-		}
+		c.Rune = c.pick('┘', '┛', '╝')
 
 	// Simple lines
 	case c.Up && c.Down && !c.Left && !c.Right:
 
-		if c.Bold {
-			c.Rune = '┃'
-		} else {
-			c.Rune = '│'
-		}
+		c.Rune = c.pick('│', '┃', '║')
 
 	case c.Left && c.Right && !c.Up && !c.Down:
 
-		if c.Bold {
-			c.Rune = '━'
-		} else {
-			c.Rune = '─'
-		}
+		c.Rune = c.pick('─', '━', '═')
 
 	default:
 		c.Rune = ' '
 	}
+}
+
+// pick returns the glyph for the cell's line weight.
+func (c *Cell) pick(single, bold, double rune) rune {
+	switch c.Line {
+	case LineBold:
+		return bold
+	case LineDouble:
+		return double
+	}
+	return single
 }
