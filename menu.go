@@ -1,6 +1,7 @@
 package termforge
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
@@ -109,13 +110,28 @@ func (b *MenuBar) Open(i int) {
 
 // push opens items as a submenu with its top left corner at (x, y).
 func (b *MenuBar) push(items []*MenuItem, x, y int) *menuList {
-	l := &menuList{bar: b, items: items, sel: -1}
-	l.move(1)
-	w := 0
-	for _, it := range items {
-		w = max(w, utf8.RuneCountInString(it.Label))
+	l := &menuList{bar: b, items: items}
+	width := l.labelWidth()
+	for i, it := range items {
+		if it.separator() {
+			continue // drawn as a line, not a child, so focus skips it
+		}
+		text := " " + it.Label
+		pad := width + 2 - utf8.RuneCountInString(it.Label)
+		text += strings.Repeat(" ", pad)
+		if len(it.Items) > 0 {
+			text += "►"
+		} else {
+			text += " "
+		}
+		lb := NewLabel(text)
+		lb.Style, lb.Active = menuStyle, menuSelected
+		lb.OnClick = func() { l.activate(i) }
+		l.AddChild(lb, 1, i+1)
+		l.itemOf = append(l.itemOf, i)
 	}
-	b.popups.Push(l, NewRect(x, y, w+6, len(items)+2))
+	l.FocusNext(1)
+	b.popups.Push(l, x, y)
 	return l
 }
 
@@ -131,38 +147,37 @@ func (b *MenuBar) Draw(c Canvas) {
 
 func (b *MenuBar) HandleEvent(ev tcell.Event) { b.bar.HandleEvent(ev) }
 
-// menuList is one open submenu: a framed vertical list.
+// menuList is one open submenu: a framed vertical list with a Label per item.
 type menuList struct {
-	bar   *MenuBar
-	items []*MenuItem
-	sel   int
-	rect  Rect // visible screen rect from the last Draw
-	down  bool // fire once per press, not once per drag event
+	WidgetList // one Label per item except separators; focus is the highlighted one
+	bar        *MenuBar
+	items      []*MenuItem
+	itemOf     []int // child index → index in items
+	rect       Rect  // visible screen rect from the last Draw
 }
+
+// labelWidth is the longest item label.
+func (l *menuList) labelWidth() int {
+	w := 0
+	for _, it := range l.items {
+		w = max(w, utf8.RuneCountInString(it.Label))
+	}
+	return w
+}
+
+// Size is the labels plus the frame and margins, one row per item.
+func (l *menuList) Size() (int, int) { return l.labelWidth() + 6, len(l.items) + 2 }
 
 func (l *menuList) Draw(c Canvas) {
 	l.rect = c.visibleRect()
 	c.Fill(' ', menuStyle)
-	c.DrawBox(BoxSingle, menuStyle)
+	c.DrawFrame(LineSingle, menuStyle)
 	for i, it := range l.items {
-		row := c.WithRect(c.ChildRect(1, i+1, c.W()-2, 1))
-		if i+1 >= c.H()-1 {
-			break
-		}
-		if it.separator() {
-			row.Fill(BoxSingle.H, menuStyle)
-			continue
-		}
-		st := menuStyle
-		if i == l.sel {
-			st = menuSelected
-		}
-		row.Fill(' ', st)
-		row.Print(1, 0, st, it.Label)
-		if len(it.Items) > 0 {
-			row.Print(row.W()-2, 0, st, "►")
+		if it.separator() && i+1 < c.H()-1 {
+			c.DrawHorizontalLocal(i+1, 0, c.W(), LineSingle, menuStyle) // joins the frame as ├──┤
 		}
 	}
+	l.DrawChildren(c)
 }
 
 func (l *menuList) HandleEvent(ev tcell.Event) {
@@ -188,50 +203,42 @@ func (l *menuList) HandleFocusKey(e *tcell.EventKey) bool {
 	return true
 }
 
+// selected is the highlighted item's index in items, or -1.
+func (l *menuList) selected() int {
+	if l.focus < 1 {
+		return -1
+	}
+	return l.itemOf[l.focus-1]
+}
+
 func (l *menuList) key(e *tcell.EventKey) {
+	sel := l.selected()
 	switch e.Key() {
 	case tcell.KeyUp:
-		l.move(-1)
+		l.FocusNext(-1)
 	case tcell.KeyDown:
-		l.move(1)
+		l.FocusNext(1)
 	case tcell.KeyEnter:
-		l.activate(l.sel)
+		l.activate(sel)
 	case tcell.KeyRight:
-		if l.sel >= 0 && len(l.items[l.sel].Items) > 0 {
-			l.activate(l.sel)
+		if sel >= 0 && len(l.items[sel].Items) > 0 {
+			l.activate(sel)
 		}
 	case tcell.KeyLeft, tcell.KeyEscape:
 		l.bar.popups.Pop()
 	}
 }
 
-// mouse highlights the item under the pointer and activates it on a press.
+// mouse highlights the item under the pointer; a press on it activates it (the
+// label's OnClick, once per press).
 func (l *menuList) mouse(e *tcell.EventMouse) {
-	primary := e.Buttons()&tcell.ButtonPrimary != 0
-	press := primary && !l.down
-	l.down = primary
 	x, y := e.Position()
-	i := y - l.rect.Y() - 1
-	if !l.rect.Contains(x, y) || i < 0 || i >= len(l.items) || l.items[i].separator() {
-		return
-	}
-	l.sel = i
-	if press {
-		l.activate(i)
-	}
-}
-
-// move steps the selection by d, wrapping and skipping separators.
-func (l *menuList) move(d int) {
-	n := len(l.items)
-	i := l.sel
-	for range n {
-		i = ((i+d)%n + n) % n
-		if !l.items[i].separator() {
-			l.sel = i
-			return
+	for i, p := range l.Children {
+		if p.Rect().Contains(x, y) {
+			l.SetFocusIndex(i)
 		}
 	}
+	l.ChildEvent(e)
 }
 
 func (l *menuList) activate(i int) {

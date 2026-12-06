@@ -17,6 +17,9 @@ func newTestCanvas(w, h int) (*Grid, Canvas) {
 func rowText(g *Grid, y, w int) string {
 	var b strings.Builder
 	for x := 0; x < w; x++ {
+		if g.Cells[x][y].IsBorder() { // frame cells resolve their glyph lazily, as Grid.Draw does
+			g.Cells[x][y].EdgesToRune()
+		}
 		b.WriteRune(g.Cells[x][y].Rune)
 	}
 	return b.String()
@@ -187,5 +190,58 @@ func TestDesktopLayoutSlowSecondClickDoesNotZoom(t *testing.T) {
 	mouse(d, 20, 5, tcell.ButtonNone)
 	if r := d.Top().Rect; r != orig {
 		t.Fatalf("rect = %+v, want unchanged %+v", r, orig)
+	}
+}
+
+// The title text is a chrome part of its own, but a press on it still moves the window.
+func TestDesktopLayoutDragTitleTextMovesWindow(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	now := time.Now()
+	d.now = func() time.Time { return now }
+	d.Draw(c)
+	mouse(d, 17, 5, tcell.ButtonPrimary) // on " b " of window "b" (x=10): grab offset 7
+	mouse(d, 27, 8, tcell.ButtonPrimary)
+	mouse(d, 27, 8, tcell.ButtonNone)
+	if r := d.Top().Rect; r.X() != 20 || r.Y() != 8 {
+		t.Fatalf("moved to (%d,%d), want (20,8)", r.X(), r.Y())
+	}
+	// The label saw its release, so the next press on it counts again.
+	d.Draw(c)                  // a frame later the chrome is where the window now is
+	now = now.Add(time.Second) // and the second press is no double-click
+	mouse(d, 27, 8, tcell.ButtonPrimary)
+	mouse(d, 30, 9, tcell.ButtonPrimary)
+	mouse(d, 30, 9, tcell.ButtonNone)
+	if r := d.Top().Rect; r.X() != 23 || r.Y() != 9 {
+		t.Fatalf("second drag moved to (%d,%d), want (23,9)", r.X(), r.Y())
+	}
+}
+
+// The chrome is placed by x,y in the frame: [x] at (2,0), the grip on the last cell.
+func TestDesktopLayoutChromeSitsInTheFrame(t *testing.T) {
+	d, _, _, c, g := testDesktop()
+	d.Draw(c)
+	if r := d.Top().Rect; cellRune(g, r.X()+2, r.Y()) != '[' || cellRune(g, r.Right()-1, r.Bottom()-1) != '◢' {
+		t.Fatal("[x] or the grip is not where the frame places them")
+	}
+	mouse(d, 29, 12, tcell.ButtonPrimary)
+	mouse(d, 39, 15, tcell.ButtonPrimary)
+	mouse(d, 39, 15, tcell.ButtonNone)
+	d.Draw(c)
+	if r := d.Top().Rect; cellRune(g, r.Right()-1, r.Bottom()-1) != '◢' {
+		t.Fatalf("grip did not follow the resize to %v", r)
+	}
+}
+
+func TestDesktopLayoutDoubleClickTitleTextZooms(t *testing.T) {
+	d, _, _, c, _ := testDesktop()
+	now := time.Now()
+	d.now = func() time.Time { return now }
+	d.Draw(c)
+	for range 2 {
+		mouse(d, 17, 5, tcell.ButtonPrimary)
+		mouse(d, 17, 5, tcell.ButtonNone)
+	}
+	if r := d.Top().Rect; r.W() != 60 || r.H() != 20 {
+		t.Fatalf("size = %dx%d, want the desktop 60x20", r.W(), r.H())
 	}
 }

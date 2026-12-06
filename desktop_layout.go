@@ -14,7 +14,11 @@ type DesktopLayout struct {
 	bg   Widget
 	wins []*Window // bottom to top; the last one is focused
 	area Rect
-	drag dragState
+	drag dragState // a move or resize in progress
+	// gesture is the window part or body a press landed in; it keeps the drag and
+	// the release, the same capture RowLayout and PopupLayout use.
+	gesture pressOwner
+	pressX  int // x of the press being handled, for the grab offset of a move
 	// A second press on the same title within doubleClick zooms the window;
 	// the terminal reports no double-click, so the desktop times it.
 	lastTitle   *Window
@@ -26,24 +30,12 @@ const doubleClick = 400 * time.Millisecond
 
 var _ Layout = (*DesktopLayout)(nil)
 
-// Window is one framed rectangle on the desktop.
-type Window struct {
-	Title   string
-	Rect    Rect // screen coordinates, kept inside the desktop area
-	Content Widget
-
-	zoomed   bool
-	restore  Rect   // Rect before zooming
-	closeBox *Label // the [x] in the title bar; Add creates it, Draw places it
-}
-
 type dragKind int
 
 const (
 	dragNone dragKind = iota
 	dragMove
 	dragResize
-	dragContent // button held inside a window: motion and release go to its content
 )
 
 type dragState struct {
@@ -68,10 +60,17 @@ func NewDesktopLayout() *DesktopLayout {
 	return &DesktopLayout{bg: Backdrop{}, now: time.Now}
 }
 
-// Add puts a window on top and focuses it.
+// Add puts a window on top and focuses it. Its chrome (close box, title, resize grip)
+// is built here because the parts' clicks act on the desktop.
 func (d *DesktopLayout) Add(w *Window) {
-	w.closeBox = NewLabel("[x]")
-	w.closeBox.OnClick = func() { d.Remove(w) }
+	w.parts = WidgetList{}
+	closeBox, title, grip := NewLabel("[x]"), NewLabel(""), NewLabel("◢")
+	closeBox.OnClick = func() { d.Remove(w) }
+	title.OnClick = func() { d.titlePress(w) } // the text is part of the title row
+	grip.OnClick = func() { d.drag = dragState{kind: dragResize, win: w} }
+	w.parts.AddChild(closeBox, 2, 0)
+	w.parts.AddChild(title, 6, 0) // right of the [x]
+	w.parts.AddChild(grip, -1, -1)
 	d.wins = append(d.wins, w)
 	d.clamp(w)
 }
@@ -106,49 +105,8 @@ func (d *DesktopLayout) Draw(c Canvas) {
 	d.BuildLayout(c) // a plain widget slot never calls BuildLayout, so the desktop does it itself
 	d.bg.Draw(c)
 	for i, w := range d.wins {
-		active := i == len(d.wins)-1
-		wc := c.WithRect(w.Rect)
-		wc.Fill(' ', tcell.StyleDefault) // opaque: hides what is underneath
-		drawWindowFrame(wc, w.Title, active)
-		w.closeBox.Style = frameInactive
-		if active {
-			w.closeBox.Style = frameActive
-		}
-		w.closeBox.Draw(wc.WithRect(wc.ChildRect(2, 0, 3, 1)))
-		if w.Content == nil || wc.W() < 3 || wc.H() < 3 {
-			continue
-		}
-		if f, ok := w.Content.(interface{ SetFocused(bool) }); ok {
-			f.SetFocused(active)
-		}
-		body := c.WithRect(wc.ChildRect(1, 1, wc.W()-2, wc.H()-2))
-		// A Layout (e.g. TileLayout) must fit the body before drawing; the window may have moved or resized.
-		if l, ok := w.Content.(Layout); ok {
-			l.BuildLayout(body)
-		}
-		w.Content.Draw(body)
+		w.draw(c, i == len(d.wins)-1)
 	}
-}
-
-func drawWindowFrame(c Canvas, title string, active bool) {
-	style, line := frameInactive, LineSingle
-	if active {
-		style, line = frameActive, LineDouble
-	}
-	// Same border cells as the tile separators: edges meeting in a cell pick the corner/T glyph.
-	w, h := c.W(), c.H()
-	c.DrawHorizontalLocal(0, 0, w, line, style)
-	c.DrawHorizontalLocal(h-1, 0, w, line, style)
-	c.DrawVerticalLocal(0, 0, h, line, style)
-	c.DrawVerticalLocal(w-1, 0, h, line, style)
-	c.Print(6, 0, style.Bold(true), " "+title+" ") // 6: right of the [x]
-	c.SetContent(c.W()-1, c.H()-1, '◢', style)
-}
-
-// drawFrame is the box around a window or dialog, its title starting at column x.
-func drawFrame(c Canvas, box BoxRunes, style tcell.Style, x int, title string) {
-	c.DrawBox(box, style)
-	c.Print(x, 0, style.Bold(true), " "+title+" ")
 }
 
 // HandleEvent routes input; unlike RowLayout it never broadcasts. Keys go to
@@ -171,17 +129,19 @@ func (d *DesktopLayout) HandleEvent(ev tcell.Event) {
 func (d *DesktopLayout) mouse(e *tcell.EventMouse) {
 	x, y := e.Position()
 	btn := e.Buttons()
+	primary := btn&tcell.ButtonPrimary != 0
 	switch {
-	case btn&tcell.ButtonPrimary != 0 && d.drag.kind == dragNone:
+	case primary && d.drag.kind == dragNone && !d.gesture.owned:
 		d.press(e, x, y)
-	case btn&tcell.ButtonPrimary != 0:
-		d.motion(e, x, y)
-	case d.drag.kind != dragNone:
-		// Release ends whichever drag was running.
-		if d.drag.kind == dragContent && d.drag.win.Content != nil {
-			d.drag.win.Content.HandleEvent(e)
+	case primary && d.drag.kind != dragNone:
+		d.motion(x, y)
+	case d.gesture.owned || d.drag.kind != dragNone:
+		// The part or body that got the press keeps the drag and the release; the
+		// release also ends a move or resize.
+		d.gesture.forward(e)
+		if !primary {
+			d.drag = dragState{}
 		}
-		d.drag = dragState{}
 	default:
 		// Wheel and hover go to the window under the pointer without raising it.
 		if w := d.hit(x, y); w != nil && w.Content != nil && btn != tcell.ButtonNone {
@@ -197,37 +157,38 @@ func (d *DesktopLayout) press(e *tcell.EventMouse, x, y int) {
 	}
 	d.Raise(w)
 	r := w.Rect
+	d.pressX = x
 	switch {
-	case w.closeBox.Rect().Contains(x, y):
-		w.closeBox.HandleEvent(e) // OnClick removes the window
-	case y == r.Y() && d.doubleClicked(w):
-		d.Zoom(w)
+	case w.parts.Hit(x, y) != nil:
+		// [x], the title text or the grip: its OnClick closes, moves/zooms or resizes.
+		d.gesture.capture(w.parts.Hit(x, y))
+		d.gesture.forward(e)
 	case y == r.Y():
-		d.drag = dragState{kind: dragMove, win: w, dx: x - r.X()}
-	case y == r.Bottom()-1 && x == r.Right()-1:
-		d.drag = dragState{kind: dragResize, win: w}
+		d.titlePress(w)
 	case x > r.X() && x < r.Right()-1 && y > r.Y() && y < r.Bottom()-1:
-		d.drag = dragState{kind: dragContent, win: w}
-		if w.Content != nil {
-			w.Content.HandleEvent(e)
-		}
+		d.gesture.capture(w.Content)
+		d.gesture.forward(e)
 	}
 }
 
-func (d *DesktopLayout) motion(e *tcell.EventMouse, x, y int) {
+// titlePress is a press on the title row: a second one within doubleClick zooms the
+// window, otherwise it grabs the window to move it.
+func (d *DesktopLayout) titlePress(w *Window) {
+	if d.doubleClicked(w) {
+		d.Zoom(w)
+		return
+	}
+	d.drag = dragState{kind: dragMove, win: w, dx: d.pressX - w.Rect.X()}
+}
+
+func (d *DesktopLayout) motion(x, y int) {
 	w := d.drag.win
 	switch d.drag.kind {
 	case dragMove:
 		w.Rect = NewRect(x-d.drag.dx, y, w.Rect.W(), w.Rect.H())
 		d.clamp(w)
 	case dragResize:
-		nw := min(max(x-w.Rect.X()+1, minWinW), d.area.Right()-w.Rect.X())
-		nh := min(max(y-w.Rect.Y()+1, minWinH), d.area.Bottom()-w.Rect.Y())
-		w.Rect = NewRect(w.Rect.X(), w.Rect.Y(), nw, nh)
-	case dragContent:
-		if w.Content != nil {
-			w.Content.HandleEvent(e)
-		}
+		w.resize(min(x-w.Rect.X()+1, d.area.Right()-w.Rect.X()), min(y-w.Rect.Y()+1, d.area.Bottom()-w.Rect.Y()))
 	}
 }
 

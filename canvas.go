@@ -93,31 +93,27 @@ func (c Canvas) SetContent(
 	c.grid.SetContent(sx, sy, ch, style)
 }
 
-// BoxRunes are the 6 glyphs of a rectangular frame.
-type BoxRunes struct{ H, V, TL, TR, BL, BR rune }
-
-var (
-	BoxSingle = BoxRunes{'─', '│', '┌', '┐', '└', '┘'}
-	BoxDouble = BoxRunes{'═', '║', '╔', '╗', '╚', '╝'}
-)
-
-// DrawBox paints a frame around the whole canvas cell by cell. It does not use
-// the Draw*Local helpers: those run border composition and would join a
-// floating frame into the pane separators underneath.
-func (c Canvas) DrawBox(r BoxRunes, style tcell.Style) {
+// DrawFrame paints a frame around the whole canvas with the same border cells as
+// tile separators, so corners and joins with lines drawn into it come from
+// Cell.EdgesToRune. The perimeter is cleared first, so a frame over old content
+// starts from clean cells.
+func (c Canvas) DrawFrame(line Line, style tcell.Style) {
 	w, h := c.W(), c.H()
-	for x := 1; x < w-1; x++ {
-		c.SetContent(x, 0, r.H, style)
-		c.SetContent(x, h-1, r.H, style)
+	if w < 2 || h < 2 {
+		return
 	}
-	for y := 1; y < h-1; y++ {
-		c.SetContent(0, y, r.V, style)
-		c.SetContent(w-1, y, r.V, style)
+	for x := 0; x < w; x++ {
+		c.SetContent(x, 0, ' ', style)
+		c.SetContent(x, h-1, ' ', style)
 	}
-	c.SetContent(0, 0, r.TL, style)
-	c.SetContent(w-1, 0, r.TR, style)
-	c.SetContent(0, h-1, r.BL, style)
-	c.SetContent(w-1, h-1, r.BR, style)
+	for y := 0; y < h; y++ {
+		c.SetContent(0, y, ' ', style)
+		c.SetContent(w-1, y, ' ', style)
+	}
+	c.DrawHorizontalLocal(0, 0, w, line, style)
+	c.DrawHorizontalLocal(h-1, 0, w, line, style)
+	c.DrawVerticalLocal(0, 0, h, line, style)
+	c.DrawVerticalLocal(w-1, 0, h, line, style)
 }
 
 func (c Canvas) printClipped(x, y int, style tcell.Style, text string) {

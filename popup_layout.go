@@ -10,26 +10,29 @@ type PopupLayout struct {
 	pops []popup // bottom to top; the last one is in front
 	area Rect
 
-	buttonDown bool // primary button at the previous mouse event
-	// ownsGesture: the stack took the current press, so it keeps the drag and the
-	// release too, even if that press closed every popup.
-	ownsGesture   bool
-	gestureTarget Widget // popup the press landed in; nil for a press outside
+	// gesture: the stack took the current press, so it keeps the drag and the
+	// release too, even if that press closed every popup. Its owner is the popup
+	// the press landed in; nil for a press outside (swallowed).
+	gesture pressOwner
 
 	// anchors are the menu labels of the last frame; drawn collects this frame's.
 	anchors, drawn []Rect
 }
 
+// popup is the slot the stack keeps for each popup: the widget, where it was asked
+// to open, and the screen rect that gives. The widget owns its size (Size).
 type popup struct {
-	w    Widget
+	w    Sized
+	x, y int
 	rect Rect // screen coordinates
 }
 
 var _ Layout = (*PopupLayout)(nil)
 
-// Push opens w in front at r (screen coordinates; moved to stay on screen).
-func (p *PopupLayout) Push(w Widget, r Rect) {
-	p.pops = append(p.pops, popup{w: w, rect: p.clamp(r)})
+// Push opens w in front with its top left at (x, y) in screen coordinates, moved to
+// stay on screen. The popup is as big as w says (Size), never resized to fit.
+func (p *PopupLayout) Push(w Sized, x, y int) {
+	p.pops = append(p.pops, popup{w: w, x: x, y: y, rect: p.place(w, x, y)})
 }
 
 // Pop closes the front popup.
@@ -88,29 +91,32 @@ func (p *PopupLayout) onAnchor(x, y int) bool {
 // BuildLayout pulls every popup back inside the canvas.
 func (p *PopupLayout) BuildLayout(c Canvas) {
 	p.area = c.Rect()
-	for i := range p.pops {
-		p.pops[i].rect = p.clamp(p.pops[i].rect)
+	for i, o := range p.pops {
+		p.pops[i].rect = p.place(o.w, o.x, o.y)
 	}
 }
 
-func (p *PopupLayout) clamp(r Rect) Rect {
+// place is w's rect with its corner at (x, y), moved inside the area. A popup larger
+// than the area is moved to its corner and cut by the canvas, not shrunk.
+func (p *PopupLayout) place(w Sized, x, y int) Rect {
+	pw, ph := w.Size()
 	a := p.area
 	if a.W() == 0 || a.H() == 0 {
-		return r // no BuildLayout yet
+		return NewRect(x, y, pw, ph) // no BuildLayout yet
 	}
-	w, h := min(r.W(), a.W()), min(r.H(), a.H())
-	x := min(max(r.X(), a.X()), a.Right()-w)
-	y := min(max(r.Y(), a.Y()), a.Bottom()-h)
-	return NewRect(x, y, w, h)
+	return NewRect(min(max(x, a.X()), max(a.Right()-pw, a.X())), min(max(y, a.Y()), max(a.Bottom()-ph, a.Y())), pw, ph)
 }
 
 // Draw paints the popups bottom to top: paint order is z-order.
 func (p *PopupLayout) Draw(c Canvas) {
 	p.BuildLayout(c) // the App only calls Draw
 	p.anchors, p.drawn = p.drawn, p.anchors[:0]
-	for _, o := range p.pops {
+	for i, o := range p.pops {
 		pc := c.WithRect(o.rect)
 		pc.Fill(' ', tcell.StyleDefault)
+		if f, ok := o.w.(Focusable); ok {
+			f.SetFocused(i == len(p.pops)-1) // only the front popup has the keys
+		}
 		o.w.Draw(pc)
 	}
 }
@@ -149,13 +155,13 @@ func (p *PopupLayout) HandleKey(ev *tcell.EventKey) bool {
 // what is underneath. Whoever gets a press also gets its drag and release.
 func (p *PopupLayout) HandleMouse(e *tcell.EventMouse) bool {
 	down := e.Buttons()&tcell.ButtonPrimary != 0
-	wasDown := p.buttonDown
-	p.buttonDown = down
+	wasDown := p.gesture.held
+	p.gesture.held = down
 	press := down && !wasDown
 
 	switch {
-	case p.ownsGesture:
-		p.continueGesture(e, down)
+	case p.gesture.owned:
+		p.gesture.forward(e)
 		return true
 	case !p.Open():
 		return false
@@ -168,16 +174,6 @@ func (p *PopupLayout) HandleMouse(e *tcell.EventMouse) bool {
 	default:
 		p.sendUnderPointer(e) // wheel, motion
 		return true
-	}
-}
-
-// continueGesture passes the drag or release of our press to its popup.
-func (p *PopupLayout) continueGesture(e *tcell.EventMouse, down bool) {
-	if p.gestureTarget != nil {
-		p.gestureTarget.HandleEvent(e)
-	}
-	if !down {
-		p.ownsGesture, p.gestureTarget = false, nil
 	}
 }
 
@@ -198,10 +194,8 @@ func (p *PopupLayout) pressAt(e *tcell.EventMouse) bool {
 			return false
 		}
 	}
-	p.ownsGesture, p.gestureTarget = true, target
-	if target != nil {
-		target.HandleEvent(e)
-	}
+	p.gesture.capture(target) // nil swallows a press outside a modal
+	p.gesture.forward(e)
 	return true
 }
 

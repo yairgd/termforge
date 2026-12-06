@@ -1,12 +1,15 @@
 package termforge
 
-import "github.com/gdamore/tcell/v2"
+import (
+	"unicode/utf8"
 
-// Label is one line of text that can be clicked. It is a Widget painted into a
-// child canvas by its owner (a tab bar, a list pane that stacks and pans labels);
-// the owner passes it mouse events and the label runs OnClick on a press inside
-// its visible rect. A press reaches a widget through its layout: TileLayout gives
-// it to the leaf it just focused, RowLayout to the fixed row under the pointer.
+	"github.com/gdamore/tcell/v2"
+)
+
+// Label is one line of text that can be clicked: a child of a WidgetList, which
+// places it by x,y, takes its size from the text, and gives it a mouse event only
+// when the pointer is on it (so the label keeps no rect of its own). It runs
+// OnClick on a press.
 type Label struct {
 	Text     string
 	Style    tcell.Style
@@ -14,12 +17,14 @@ type Label struct {
 	Selected bool
 	OnClick  func()
 
-	rect Rect // visible screen rect from the last Draw (empty when clipped away)
 	// down is click detection: fire once per press, not once per drag event.
 	down bool
 }
 
-var _ Widget = (*Label)(nil)
+var (
+	_ Sized     = (*Label)(nil)
+	_ Focusable = (*Label)(nil)
+)
 
 func NewLabel(text string) *Label {
 	return &Label{
@@ -29,14 +34,25 @@ func NewLabel(text string) *Label {
 	}
 }
 
-// Rect is the visible screen rect the label was last drawn at (zero before the
-// first Draw).
-func (l *Label) Rect() Rect { return l.rect }
+// Size is the label's own shape: its text wide, one row high.
+func (l *Label) Size() (int, int) { return utf8.RuneCountInString(l.Text), 1 }
+
+// SetFocused shows the label as selected; a WidgetList calls it on its focused child.
+func (l *Label) SetFocused(focused bool) { l.Selected = focused }
+
+// CanFocus is true for a label that does something when clicked, so Tab skips plain text.
+func (l *Label) CanFocus() bool { return l.OnClick != nil }
+
+// Click runs OnClick, as a press on the label does (Enter on a focused button).
+func (l *Label) Click() {
+	if l.OnClick != nil {
+		l.OnClick()
+	}
+}
 
 // Draw fills c with the label's style, so the whole row shows and hits, then prints
 // the text from its left edge.
 func (l *Label) Draw(c Canvas) {
-	l.rect = c.visibleRect()
 	st := l.Style
 	if l.Selected {
 		st = l.Active
@@ -45,8 +61,8 @@ func (l *Label) Draw(c Canvas) {
 	c.Print(0, 0, st, l.Text)
 }
 
-// HandleEvent runs OnClick when the primary button goes down inside the label as
-// last drawn. Any event without the primary button re-arms it.
+// HandleEvent runs OnClick when the primary button goes down, once per press. Any
+// event without the primary button re-arms it.
 func (l *Label) HandleEvent(ev tcell.Event) {
 	m, ok := ev.(*tcell.EventMouse)
 	if !ok {
@@ -60,7 +76,5 @@ func (l *Label) HandleEvent(ev tcell.Event) {
 		return
 	}
 	l.down = true
-	if x, y := m.Position(); l.rect.Contains(x, y) && l.OnClick != nil {
-		l.OnClick()
-	}
+	l.Click()
 }

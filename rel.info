@@ -1,0 +1,4 @@
+cd /home/yair/tui/termforge
+go build ./... && go test ./... && ./scripts/check_imports.sh   # sanity-check before tagging
+git tag -a v0.1.0 -m "termforge v0.1.0 — initial release"
+git push origin v0.1.0

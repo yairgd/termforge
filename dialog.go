@@ -11,55 +11,67 @@ import (
 // whatever popups were open.
 func (p *PopupLayout) Confirm(text string, onOK func()) {
 	b := &confirmBox{popups: p, text: text, onOK: onOK}
-	for i, title := range []string{"[ OK ]", "[ Cancel ]"} {
+	w, _ := b.Size()
+	msg := NewLabel(text)
+	msg.Style = menuStyle
+	b.AddChild(msg, (w-utf8.RuneCountInString(text))/2, 2)
+
+	const gap = 2
+	buttons := []string{"[ OK ]", "[ Cancel ]"}
+	total := gap * (len(buttons) - 1)
+	for _, title := range buttons {
+		total += utf8.RuneCountInString(title)
+	}
+	x := (w - total) / 2
+	for i, title := range buttons {
 		l := NewLabel(title)
 		l.Style, l.Active = menuStyle, menuSelected
 		l.OnClick = func() { b.choose(i) }
-		b.buttons = append(b.buttons, l)
-		b.clicks.Add(l)
+		b.AddChild(l, x, 4)
+		x += utf8.RuneCountInString(title) + gap
 	}
-	w, h := max(utf8.RuneCountInString(text)+6, 26), 7
+	b.SetFocusIndex(1) // OK is the default button
+
 	p.Close()
-	p.Push(b, NewRect(p.area.X()+(p.area.W()-w)/2, p.area.Y()+(p.area.H()-h)/2, w, h))
+	p.Push(b, p.area.X()+(p.area.W()-w)/2, p.area.Y()+(p.area.H()-7)/2)
 }
 
 type confirmBox struct {
-	popups  *PopupLayout
-	text    string
-	onOK    func()
-	buttons []*Label // OK, Cancel
-	clicks  WidgetList
-	sel     int // button Enter chooses
+	WidgetList // the message and the OK / Cancel buttons; focus is the button Enter chooses
+	popups     *PopupLayout
+	text       string
+	onOK       func()
 }
+
+// Size is what the box needs: the message with a margin, at least 26 wide, 7 high.
+func (b *confirmBox) Size() (int, int) { return max(utf8.RuneCountInString(b.text)+6, 26), 7 }
 
 // modal: a press outside neither closes the box nor reaches what is underneath.
 func (b *confirmBox) modal() {}
 
 func (b *confirmBox) Draw(c Canvas) {
 	c.Fill(' ', menuStyle)
-	drawFrame(c, BoxDouble, menuStyle, 2, "Confirm")
-	c.Print((c.W()-utf8.RuneCountInString(b.text))/2, 2, menuStyle, b.text)
-	const ok, cancel, gap = 6, 10, 2 // button widths
-	x := (c.W() - ok - gap - cancel) / 2
-	for i, l := range b.buttons {
-		l.Selected = i == b.sel
-		l.Draw(c.WithRect(c.ChildRect(x, 4, utf8.RuneCountInString(l.Text), 1)))
-		x += ok + gap
-	}
+	c.DrawFrame(LineDouble, menuStyle)
+	c.Print(2, 0, menuStyle.Bold(true), " Confirm ")
+	b.DrawChildren(c)
 }
 
 // HandleEvent takes every key: nothing reaches the app while the box is open.
 func (b *confirmBox) HandleEvent(ev tcell.Event) {
 	e, isKey := ev.(*tcell.EventKey)
 	if !isKey {
-		b.clicks.HandleEvent(ev)
+		b.ChildEvent(ev)
 		return
 	}
 	switch e.Key() {
-	case tcell.KeyLeft, tcell.KeyRight, tcell.KeyTab, tcell.KeyBacktab:
-		b.sel = 1 - b.sel
+	case tcell.KeyLeft, tcell.KeyBacktab:
+		b.FocusNext(-1)
+	case tcell.KeyRight, tcell.KeyTab:
+		b.FocusNext(1)
 	case tcell.KeyEnter:
-		b.choose(b.sel)
+		if l, ok := b.Focused().(*Label); ok {
+			l.Click()
+		}
 	case tcell.KeyEscape:
 		b.choose(1)
 	}

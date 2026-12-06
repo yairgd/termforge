@@ -32,14 +32,15 @@ func TestCanvasClearLineStaysInRect(t *testing.T) {
 	}
 }
 
-func TestDrawBoxCorners(t *testing.T) {
+func TestDrawFrameCorners(t *testing.T) {
 	g := NewGrid(6, 4)
 	c := Canvas{rect: NewRect(0, 0, 6, 4), grid: g}
-	c.DrawBox(BoxDouble, tcell.StyleDefault)
+	c.DrawFrame(LineDouble, tcell.StyleDefault)
 	for _, tc := range []struct {
 		x, y int
 		want rune
 	}{{0, 0, '╔'}, {5, 0, '╗'}, {0, 3, '╚'}, {5, 3, '╝'}, {2, 0, '═'}, {0, 1, '║'}} {
+		g.Cells[tc.x][tc.y].EdgesToRune()
 		if got := g.Cells[tc.x][tc.y].Rune; got != tc.want {
 			t.Errorf("(%d,%d) = %q, want %q", tc.x, tc.y, got, tc.want)
 		}

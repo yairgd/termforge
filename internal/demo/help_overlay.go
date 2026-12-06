@@ -67,7 +67,7 @@ func (o *HelpOverlay) Draw(c termforge.Canvas) {
 	// Fill first: the window is opaque, so whatever the panes painted here is
 	// covered rather than showing through.
 	c.Fill(' ', tcell.StyleDefault)
-	c.DrawBox(termforge.BoxSingle, frame)
+	c.DrawFrame(termforge.LineSingle, frame)
 
 	if o.title != "" {
 		c.Print(2, 0, frame.Bold(true), " "+o.title+" ")

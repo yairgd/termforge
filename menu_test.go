@@ -139,8 +139,8 @@ func TestMenuItemOncePerPress(t *testing.T) {
 func TestPopupFrontPaintsOverAndPopRestores(t *testing.T) {
 	p := &PopupLayout{}
 	g, c := newTestCanvas(20, 6)
-	p.Push(Bar{Text: "under"}, NewRect(0, 0, 10, 1))
-	p.Push(Bar{Text: "over"}, NewRect(0, 0, 10, 1))
+	p.Push(NewLabel("under"), 0, 0)
+	p.Push(NewLabel("over"), 0, 0)
 	p.Draw(c)
 	if !strings.Contains(rowText(g, 0, 20), "over") {
 		t.Fatalf("front = %q", rowText(g, 0, 20))
@@ -160,5 +160,32 @@ func TestMenuOpensUnderWrappedLabel(t *testing.T) {
 	b.HandleEvent(barClick)
 	if !b.popups.Open() || b.ActiveIndex() != 1 || b.popups.pops[0].rect.Y() != 2 {
 		t.Fatalf("open %v, active %d", b.popups.Open(), b.ActiveIndex())
+	}
+}
+
+// A popup bigger than the screen is moved to the corner, and keeps its own size.
+func TestPopupLargerThanAreaIsMovedNotResized(t *testing.T) {
+	p := &PopupLayout{}
+	_, c := newTestCanvas(10, 3)
+	p.Draw(c)
+	p.Push(NewLabel("a very long popup label"), 5, 2)
+	p.Draw(c)
+	if r := p.pops[0].rect; r.X() != 0 || r.Y() != 2 || r.W() != 23 {
+		t.Fatalf("rect %+v, want x=0 y=2 w=23", r)
+	}
+}
+
+func TestMenuKeysSkipSeparators(t *testing.T) {
+	b := NewMenuBar(Menu("File", MenuAction("a", func() {}), MenuSep(), MenuAction("b", func() {})))
+	_, c := newTestCanvas(20, 6)
+	b.Draw(c.WithRect(NewRect(0, 0, 20, 1)))
+	b.Open(0)
+	l := b.popups.pops[0].w.(*menuList)
+	if l.selected() != 0 {
+		t.Fatalf("selected %d, want 0", l.selected())
+	}
+	l.HandleEvent(tcell.NewEventKey(tcell.KeyDown, 0, 0))
+	if l.selected() != 2 {
+		t.Fatalf("selected %d, want 2 (separator skipped)", l.selected())
 	}
 }

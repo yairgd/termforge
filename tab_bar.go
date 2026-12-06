@@ -2,7 +2,6 @@ package termforge
 
 import (
 	"strconv"
-	"unicode/utf8"
 
 	tcell "github.com/gdamore/tcell/v2"
 )
@@ -19,7 +18,7 @@ import (
 // MenuBar is the same bar over its menu entries.
 type TabBarWidget struct {
 	src    barSource
-	labels WidgetList // one Label per title; Draw places them, HandleEvent forwards
+	labels WidgetList // one Label per title; the focused one is the active tab
 
 	text          func(i int, title string) string // label text of title i
 	style, active tcell.Style
@@ -40,7 +39,7 @@ func NewTabBarWidget(tabs *TabWidget) *TabBarWidget {
 	return &TabBarWidget{src: tabs, text: tabLabel, style: tabBarStyle(), active: tabBarActiveStyle()}
 }
 
-func (w *TabBarWidget) HandleEvent(ev tcell.Event) { w.labels.HandleEvent(ev) }
+func (w *TabBarWidget) HandleEvent(ev tcell.Event) { w.labels.ChildEvent(ev) }
 
 // tabLabel is the cells one tab occupies: " 2 columns ".
 func tabLabel(index int, title string) string {
@@ -53,27 +52,26 @@ func tabLabel(index int, title string) string {
 // syncLabels makes one label per title, keeping existing labels (and their click
 // state) in place. OnClick is set once, when the label is created.
 func (w *TabBarWidget) syncLabels(titles []string) {
-	for len(w.labels.Items) < len(titles) {
-		i := len(w.labels.Items)
+	for len(w.labels.Children) < len(titles) {
+		i := len(w.labels.Children)
 		l := NewLabel("")
 		l.Style, l.Active = w.style, w.active
 		l.OnClick = func() { w.src.SetActive(i) }
-		w.labels.Add(l)
+		w.labels.AddChild(l, 0, 0)
 	}
-	w.labels.Items = w.labels.Items[:len(titles)]
+	w.labels.Children = w.labels.Children[:len(titles)]
 	for i, title := range titles {
-		l := w.labels.Items[i].(*Label)
-		l.Text = w.text(i, title)
-		l.Selected = i == w.src.ActiveIndex()
+		w.labels.Children[i].Widget.(*Label).Text = w.text(i, title)
 	}
+	w.labels.SetFocusIndex(w.src.ActiveIndex()) // the active tab shows as selected
 }
 
 // labelRect is where label i was last drawn (zero if it was not).
 func (w *TabBarWidget) labelRect(i int) Rect {
-	if i < 0 || i >= len(w.labels.Items) {
+	if i < 0 || i >= len(w.labels.Children) {
 		return Rect{}
 	}
-	return w.labels.Items[i].(*Label).Rect()
+	return w.labels.Children[i].Rect()
 }
 
 func tabBarStyle() tcell.Style {
@@ -99,14 +97,16 @@ func (w *TabBarWidget) Draw(c Canvas) {
 
 	// A label that does not fit wraps while there is a row left; on the last row
 	// it is placed past the right edge, where the clip trims it. A label that is
-	// trimmed away has an empty rect, so it cannot be clicked.
+	// trimmed away has an empty rect, so it cannot be clicked. Unlike a fixed child
+	// the labels flow, so the bar sets each x,y again on every frame.
 	x, y := w.indent, 0
-	for i, title := range titles {
-		width := utf8.RuneCountInString(w.text(i, title))
+	for _, p := range w.labels.Children {
+		width, _ := p.Widget.Size()
 		if x+width > c.W() && x > w.indent && y+1 < c.H() {
 			x, y = w.indent, y+1
 		}
-		w.labels.Items[i].Draw(c.WithRect(c.ChildRect(x, y, width, 1)))
+		p.X, p.Y = x, y
 		x += width
 	}
+	w.labels.DrawChildren(c)
 }

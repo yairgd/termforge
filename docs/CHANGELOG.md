@@ -9,6 +9,22 @@ Release history for termforge. Each version is a Go module release, resolvable w
 `go get github.com/yairgd/termforge@vX.Y.Z`; tags are listed on the
 [GitHub releases page](https://github.com/yairgd/termforge/releases).
 
+## Unreleased
+
+One mechanism for a widget's children, and one frame function. Breaking changes to the popup and frame API, listed below.
+
+### Breaking
+
+- `PopupLayout.Push(w, rect)` is now `Push(w Sized, x, y)`: a popup says how big it is (`Size() (w, h int)`), the caller only says where. A popup larger than the screen is moved to the corner and cut, not shrunk.
+- `Canvas.DrawBox`, `BoxRunes`, `BoxSingle` and `BoxDouble` are removed; use `Canvas.DrawFrame(line, style)` (`LineSingle`, `LineBold`, `LineDouble`), which joins lines drawn into the frame, such as menu separators.
+- `Label.Rect()` is removed; the list that holds the label owns its hit rect.
+
+### Added
+
+- `WidgetList`: children placed by `AddChild(widget, x, y)`; a child sizes itself (`Sized`, `Label.Size()`). Negative x or y counts from the right or bottom edge. It also routes presses and drags to the child under the pointer and moves focus between children (`FocusNext`).
+- Window chrome (`[x]`, title, `◢`), tab bar labels, the confirm box and menu rows are all children in such a list.
+- Double-line frames for the active desktop window, and double tile separators inside it.
+
 ## v0.16.0
 
 Menus and popups; see the [release notes](https://github.com/yairgd/termforge/releases/tag/v0.16.0). No breaking changes to the published API.

@@ -18,6 +18,11 @@ commands:
     - :q
     - :lua dlv_ext_port 1234
     - ':set inferior-tty '
+    - :q!
+    - ':set inferior-tty '
+    - :lua gvim
+    - ':set inferior-tty '
+    - :set inferior-tty external
 search:
     - /Handle
     - /New
@@ -29,3 +34,6 @@ search:
     - /Draw\
     - /Draw
     - /help
+    - /Add
+    - /contet
+    - /Conte

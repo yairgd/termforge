@@ -113,7 +113,7 @@ func (w *CompletionPopupWidget) Draw(c Canvas) {
 	// Fill first: the window is opaque, so whatever the panes painted here is
 	// covered rather than showing through.
 	c.Fill(' ', item)
-	c.DrawBox(BoxSingle, frame)
+	c.DrawFrame(LineSingle, frame)
 
 	rows := c.H() - 2
 	width := c.W() - 2

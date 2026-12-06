@@ -1,13 +1,10 @@
 breakpoints:
+    - file: /home/yair/tui/termforge/tile_layout.go
+      line: 360
+      enabled: false
     - file: /home/yair/tui/termforge/cmd/windemo/main.go
       line: 36
       enabled: true
-    - file: /home/yair/tui/termforge/internal/demo/desktop.go
-      line: 105
-      enabled: false
-    - file: /home/yair/tui/termforge/tab.go
-      line: 174
-      enabled: false
     - file: /home/yair/tui/termforge/cmd/windemo/main.go
-      line: 75
+      line: 39
       enabled: true

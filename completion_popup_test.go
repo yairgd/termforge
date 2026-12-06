@@ -53,6 +53,9 @@ func TestCompletionPopupPreferredSize(t *testing.T) {
 func popupRow(g *Grid, y int) string {
 	var b strings.Builder
 	for x := 0; x < g.W; x++ {
+		if g.Cells[x][y].IsBorder() {
+			g.Cells[x][y].EdgesToRune()
+		}
 		r := g.Cells[x][y].Rune
 		if r == 0 {
 			r = ' '
@@ -71,7 +74,7 @@ func TestCompletionPopupDrawsFramedList(t *testing.T) {
 	p.Draw(c)
 
 	top := popupRow(g, 2)
-	if !strings.Contains(top, string(BoxSingle.TL)) || !strings.Contains(top, string(BoxSingle.TR)) {
+	if !strings.Contains(top, "┌") || !strings.Contains(top, "┐") {
 		t.Errorf("top frame row = %q", top)
 	}
 	for i, name := range []string{"aaa", "bbb", "ccc"} {
@@ -80,7 +83,7 @@ func TestCompletionPopupDrawsFramedList(t *testing.T) {
 		}
 	}
 	bottom := popupRow(g, 2+h-1)
-	if !strings.Contains(bottom, string(BoxSingle.BL)) {
+	if !strings.Contains(bottom, "└") {
 		t.Errorf("bottom frame row = %q", bottom)
 	}
 

@@ -13,6 +13,9 @@ import (
 func rowText(g *termforge.Grid, y, w int) string {
 	var b strings.Builder
 	for x := 0; x < w; x++ {
+		if g.Cells[x][y].IsBorder() { // frame cells resolve their glyph lazily, as Grid.Draw does
+			g.Cells[x][y].EdgesToRune()
+		}
 		b.WriteRune(g.Cells[x][y].Rune)
 	}
 	return b.String()
@@ -55,10 +58,10 @@ func TestHelpOverlayDrawsFrameTitleAndBody(t *testing.T) {
 	o.Draw(c)
 
 	top := rowText(g, 0, 40)
-	if !strings.HasPrefix(top, string(termforge.BoxSingle.TL)) {
+	if !strings.HasPrefix(top, "┌") {
 		t.Errorf("top-left corner: %q", top)
 	}
-	if !strings.HasSuffix(top, string(termforge.BoxSingle.TR)) {
+	if !strings.HasSuffix(top, "┐") {
 		t.Errorf("top-right corner: %q", top)
 	}
 	if !strings.Contains(top, "help") {
@@ -66,8 +69,8 @@ func TestHelpOverlayDrawsFrameTitleAndBody(t *testing.T) {
 	}
 
 	bottom := rowText(g, 11, 40)
-	if !strings.HasPrefix(bottom, string(termforge.BoxSingle.BL)) ||
-		!strings.HasSuffix(bottom, string(termforge.BoxSingle.BR)) {
+	if !strings.HasPrefix(bottom, "└") ||
+		!strings.HasSuffix(bottom, "┘") {
 		t.Errorf("bottom corners: %q", bottom)
 	}
 

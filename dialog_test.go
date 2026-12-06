@@ -43,7 +43,8 @@ func TestConfirm(t *testing.T) {
 	key(tcell.KeyEnter) // OK is the default
 	open()
 	b := p.pops[0].w.(*confirmBox)
-	click(b.buttons[0].Rect().X(), b.buttons[0].Rect().Y())
+	ok0 := b.Children[1].Rect() // the OK button
+	click(ok0.X(), ok0.Y())
 	if p.Open() || ok != 2 {
 		t.Fatalf("after ok: open %v, ok %d", p.Open(), ok)
 	}
