@@ -19,7 +19,7 @@ type windemo struct {
 	desktop *termforge.DesktopLayout
 	menu    *termforge.MenuBar
 
-	about, keys, layouts *termforge.Window
+	about, keys, layouts, mail *termforge.Window
 	newCount             int
 	openItems            []*termforge.MenuItem // extra Window > Open entries (Lua build)
 }
@@ -87,6 +87,7 @@ func (w *windemo) buildMenu() *termforge.MenuBar {
 				termforge.MenuAction("About", func() { w.show(w.about) }),
 				termforge.MenuAction("Keys", func() { w.show(w.keys) }),
 				termforge.MenuAction("Layouts", func() { w.show(w.layouts) }),
+				termforge.MenuAction("Mail", func() { w.show(w.mail) }),
 			}, w.openItems...)...),
 		),
 		termforge.MenuAction("About", func() { w.show(w.about) }),
@@ -131,7 +132,8 @@ func main() {
 	w.about = &termforge.Window{Title: "About", Rect: termforge.NewRect(3, 2, 46, 11), Content: about}
 	w.keys = &termforge.Window{Title: "Keys", Rect: termforge.NewRect(30, 7, 42, 12), Content: keys}
 	w.layouts = &termforge.Window{Title: "Layouts", Rect: termforge.NewRect(12, 12, 44, 8), Content: files}
-	for _, win := range []*termforge.Window{w.about, w.keys, w.layouts} {
+	w.mail = &termforge.Window{Title: "Mail", Rect: termforge.NewRect(8, 4, 56, 12), Content: demo.NewMailForm()}
+	for _, win := range []*termforge.Window{w.about, w.keys, w.layouts, w.mail} {
 		w.desktop.Add(win)
 	}
 
