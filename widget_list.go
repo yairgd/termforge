@@ -2,23 +2,21 @@ package termforge
 
 import "github.com/gdamore/tcell/v2"
 
-// Sized is a child widget that owns its shape: the parent places it by x,y only
-// and asks it how big it is (a Label is its text wide and one row high).
-type Sized interface {
-	Widget
-	Size() (w, h int)
+// sizeOf is the shape a child asks for; one that has no preference (0, 0) gets all the
+// room that is left.
+func sizeOf(w Widget, availW, availH int) (int, int) {
+	if cw, ch := w.Size(); cw != 0 || ch != 0 {
+		return cw, ch
+	}
+	return availW, availH
 }
 
-// canFocus is implemented by children that may take focus (a Label with OnClick).
-type canFocus interface{ CanFocus() bool }
-
-// Placed is one child and where it sits in its parent. X,Y are local to the
-// parent's canvas; a negative value counts from the right/bottom edge, so -1 is
-// the last cell. Mouse positions and Hit use screen coordinates instead.
+// Placed is a child and its x,y in the parent's canvas; negative counts from the
+// right/bottom edge (-1 is the last cell).
 type Placed struct {
-	Widget Sized
+	Widget Widget
 	X, Y   int
-	rect   Rect // visible screen rect from the last DrawChildren (empty when clipped away)
+	rect   Rect // screen rect of the last DrawChildren; empty when clipped away
 }
 
 // Rect is where the child was last drawn on screen, empty if it was not (or is
@@ -31,12 +29,13 @@ func (p *Placed) Rect() Rect { return p.rect }
 // private field so its API does not grow AddChild.
 type WidgetList struct {
 	Children []*Placed
-	pressOwner
-	focus int // index+1 of the focused child, 0 for none (so the zero value is unfocused)
+	pressed  *Placed // child that got the press; it keeps the drag and the release
+	held     bool    // primary was down at the previous event, to tell a press from a drag
+	focused  *Placed // nil for none; a child that left Children no longer counts
 }
 
 // AddChild appends w at (x, y) in front of the others and returns its wrapper.
-func (l *WidgetList) AddChild(w Sized, x, y int) *Placed {
+func (l *WidgetList) AddChild(w Widget, x, y int) *Placed {
 	p := &Placed{Widget: w, X: x, Y: y}
 	l.Children = append(l.Children, p)
 	return p
@@ -45,8 +44,8 @@ func (l *WidgetList) AddChild(w Sized, x, y int) *Placed {
 // DrawChildren paints every child on the canvas cell it asks for.
 func (l *WidgetList) DrawChildren(c Canvas) {
 	for _, p := range l.Children {
-		w, h := p.Widget.Size()
 		x, y := p.X, p.Y
+		w, h := sizeOf(p.Widget, max(c.W()-max(x, 0), 0), max(c.H()-max(y, 0), 0))
 		if x < 0 {
 			x += c.W() - w + 1
 		}
@@ -60,17 +59,24 @@ func (l *WidgetList) DrawChildren(c Canvas) {
 }
 
 // Hit is the front-most child under a screen point, or nil.
-func (l *WidgetList) Hit(sx, sy int) Sized {
+func (l *WidgetList) Hit(sx, sy int) Widget {
+	if p := l.hitPlaced(sx, sy); p != nil {
+		return p.Widget
+	}
+	return nil
+}
+
+func (l *WidgetList) hitPlaced(sx, sy int) *Placed {
 	for i := len(l.Children) - 1; i >= 0; i-- {
 		if l.Children[i].rect.Contains(sx, sy) {
-			return l.Children[i].Widget
+			return l.Children[i]
 		}
 	}
 	return nil
 }
 
 // ChildEvent gives a press to the child under the pointer, and that child keeps the
-// drag and the release. Wheel and hover go to the child under the pointer; anything
+// drag and the release. Hover and wheel go to the child under the pointer; anything
 // else (keys) goes to every child.
 func (l *WidgetList) ChildEvent(ev tcell.Event) {
 	e, ok := ev.(*tcell.EventMouse)
@@ -80,15 +86,21 @@ func (l *WidgetList) ChildEvent(ev tcell.Event) {
 		}
 		return
 	}
-	if l.route(e, func(x, y int) Widget { return l.Hit(x, y) }) {
-		return
+	primary := e.Buttons()&tcell.ButtonPrimary != 0
+	if primary && !l.held && l.pressed == nil {
+		l.pressed = l.hitPlaced(e.Position())
 	}
-	// A button held since a press that began elsewhere is a drag, not for us.
-	if e.Buttons()&tcell.ButtonPrimary != 0 {
-		return
-	}
-	if w := l.Hit(e.Position()); w != nil {
-		w.HandleEvent(e)
+	l.held = primary
+	switch {
+	case l.pressed != nil:
+		l.pressed.Widget.HandleEvent(e)
+		if !primary {
+			l.pressed = nil // any non-primary event ends it, even a lost release
+		}
+	case !primary: // a held button that began elsewhere is a drag, not for us
+		if w := l.Hit(e.Position()); w != nil {
+			w.HandleEvent(e)
+		}
 	}
 }
 
@@ -99,13 +111,13 @@ func (l *WidgetList) FocusNext(d int) {
 	if n == 0 || d == 0 {
 		return
 	}
-	i := l.focus - 1
+	i := l.index()
 	if i < 0 && d < 0 {
 		i = n
 	}
 	for range n {
 		i = ((i+d)%n + n) % n
-		if c, ok := l.Children[i].Widget.(canFocus); ok && c.CanFocus() {
+		if c, ok := l.Children[i].Widget.(interface{ CanFocus() bool }); ok && c.CanFocus() { // plain text opts out
 			l.SetFocusIndex(i)
 			return
 		}
@@ -117,7 +129,10 @@ func (l *WidgetList) SetFocusIndex(i int) {
 	if i < 0 || i >= len(l.Children) {
 		i = -1
 	}
-	l.focus = i + 1
+	l.focused = nil
+	if i >= 0 {
+		l.focused = l.Children[i]
+	}
 	for j, p := range l.Children {
 		if f, ok := p.Widget.(Focusable); ok {
 			f.SetFocused(j == i)
@@ -125,12 +140,22 @@ func (l *WidgetList) SetFocusIndex(i int) {
 	}
 }
 
+// index is the position of the focused child, or -1.
+func (l *WidgetList) index() int {
+	for i, p := range l.Children {
+		if p == l.focused {
+			return i
+		}
+	}
+	return -1
+}
+
 // Focused is the focused child, or nil.
-func (l *WidgetList) Focused() Sized {
-	if l.focus < 1 || l.focus > len(l.Children) {
+func (l *WidgetList) Focused() Widget {
+	if l.index() < 0 {
 		return nil
 	}
-	return l.Children[l.focus-1].Widget
+	return l.focused.Widget
 }
 
 // pressOwner is the one place that routes a mouse gesture: whoever got the press keeps the

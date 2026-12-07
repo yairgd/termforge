@@ -143,3 +143,6 @@ func (l *RowLayout) ForEach(fn func(w Widget)) {
 		fn(n.Widget)
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (l *RowLayout) Size() (int, int) { return 0, 0 }

@@ -585,3 +585,6 @@ func (app *App) ClipboardIO() ClipboardIO {
 		PastePrimary: app.PasteFromPrimary,
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (a *App) Size() (int, int) { return 0, 0 }

@@ -134,3 +134,9 @@ func TestRowLayoutCapturesClick(t *testing.T) {
 		t.Fatal("a move after the release was taken")
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *chromeWidget) Size() (int, int) { return 0, 0 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *mouseRecorder) Size() (int, int) { return 0, 0 }

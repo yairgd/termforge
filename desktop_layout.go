@@ -286,3 +286,12 @@ func (b Bar) Draw(c Canvas) {
 	c.Fill(' ', b.Style)
 	c.Print(1, 0, b.Style, b.Text)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (d *DesktopLayout) Size() (int, int) { return 0, 0 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (Backdrop) Size() (int, int) { return 0, 0 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (Bar) Size() (int, int) { return 0, 0 }

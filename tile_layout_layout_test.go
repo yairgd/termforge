@@ -192,3 +192,9 @@ func NewStubWidget(name string) NodeWidget {
 
 func (s *stubWidget) Draw(Canvas)             {}
 func (s *stubWidget) HandleEvent(tcell.Event) {}
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *recordingWidget) Size() (int, int) { return 0, 0 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (s *stubWidget) Size() (int, int) { return 0, 0 }

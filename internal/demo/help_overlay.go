@@ -90,3 +90,6 @@ func (o *HelpOverlay) HandleEvent(ev tcell.Event) {
 		o.doc.HandleEvent(e)
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (o *HelpOverlay) Size() (int, int) { return 0, 0 }

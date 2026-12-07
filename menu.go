@@ -205,10 +205,10 @@ func (l *menuList) HandleFocusKey(e *tcell.EventKey) bool {
 
 // selected is the highlighted item's index in items, or -1.
 func (l *menuList) selected() int {
-	if l.focus < 1 {
-		return -1
+	if i := l.index(); i >= 0 {
+		return l.itemOf[i]
 	}
-	return l.itemOf[l.focus-1]
+	return -1
 }
 
 func (l *menuList) key(e *tcell.EventKey) {
@@ -256,3 +256,6 @@ func (l *menuList) activate(i int) {
 		it.Action()
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (b *MenuBar) Size() (int, int) { return 0, 0 }

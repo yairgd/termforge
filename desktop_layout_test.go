@@ -245,3 +245,6 @@ func TestDesktopLayoutDoubleClickTitleTextZooms(t *testing.T) {
 		t.Fatalf("size = %dx%d, want the desktop 60x20", r.W(), r.H())
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *keyProbe) Size() (int, int) { return 0, 0 }

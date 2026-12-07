@@ -116,3 +116,6 @@ func (t *textField) HandleEvent(ev tcell.Event) {
 		}
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (f *MailForm) Size() (int, int) { return 0, 0 }

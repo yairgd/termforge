@@ -74,3 +74,6 @@ func TestTopLeftLeafAndFindLeaf(t *testing.T) {
 		t.Fatal("FocusLeaf gdb")
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (s *stubPane) Size() (int, int) { return 0, 0 }

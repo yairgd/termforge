@@ -20,8 +20,8 @@ type windemo struct {
 	menu    *termforge.MenuBar
 
 	about, keys, layouts, mail *termforge.Window
-	newCount             int
-	openItems            []*termforge.MenuItem // extra Window > Open entries (Lua build)
+	newCount                   int
+	openItems                  []*termforge.MenuItem // extra Window > Open entries (Lua build)
 }
 
 func (w *windemo) HandleMouse(ev *tcell.EventMouse) {

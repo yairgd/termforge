@@ -61,3 +61,6 @@ func (p *LuaPane) Close() {
 
 // Note prints an app message in the terminal, on its own lines.
 func (p *LuaPane) Note(text string) { p.term.WriteRaw("\r\n" + text + "\r\n") }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *LuaPane) Size() (int, int) { return 0, 0 }

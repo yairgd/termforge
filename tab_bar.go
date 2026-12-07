@@ -110,3 +110,6 @@ func (w *TabBarWidget) Draw(c Canvas) {
 	}
 	w.labels.DrawChildren(c)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *TabBarWidget) Size() (int, int) { return 0, 0 }

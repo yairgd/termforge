@@ -622,3 +622,6 @@ func (m *CmdWidget) Draw(c Canvas) {
 	}
 	m.Cursor().Paint(c, paintX, 0, under)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (c *CmdWidget) Size() (int, int) { return 0, 0 }

@@ -975,3 +975,6 @@ func (l *TileLayout) buildLayout(node *Node, c Canvas) {
 		l.buildLayout(node.Second, c.WithRect(r2))
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (l *TileLayout) Size() (int, int) { return 0, 0 }

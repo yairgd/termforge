@@ -137,3 +137,6 @@ func (w *CompletionPopupWidget) Draw(c Canvas) {
 		c.Print(2, i+1, st, name)
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *CompletionPopupWidget) Size() (int, int) { return 0, 0 }

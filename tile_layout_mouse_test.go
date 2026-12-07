@@ -44,3 +44,6 @@ func TestTileLayoutMouseReleaseOnFocusedTerminal(t *testing.T) {
 		t.Fatalf("copied %q want %q", copied, "hello")
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (s *terminalMouseStub) Size() (int, int) { return 0, 0 }

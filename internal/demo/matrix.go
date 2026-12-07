@@ -166,3 +166,6 @@ func (s *MatrixSheet) Draw(c termforge.Canvas) {
 	s.paneH = c.H()
 	s.Sheet.Draw(c)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *MatrixWidget) Size() (int, int) { return 0, 0 }

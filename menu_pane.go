@@ -47,3 +47,6 @@ func (p *MenuPane) SetFocused(focused bool) {
 		f.SetFocused(focused)
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *MenuPane) Size() (int, int) { return 0, 0 }

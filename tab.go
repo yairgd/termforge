@@ -181,3 +181,6 @@ func (t *TabWidget) Draw(c Canvas) {
 	l.BuildLayout(c)
 	l.Draw(c)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (t *TabWidget) Size() (int, int) { return 0, 0 }

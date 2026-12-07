@@ -22,7 +22,7 @@ type Label struct {
 }
 
 var (
-	_ Sized     = (*Label)(nil)
+	_ Widget    = (*Label)(nil)
 	_ Focusable = (*Label)(nil)
 )
 

@@ -102,3 +102,6 @@ func (m *LoggerWidget) SetFocused(focused bool) {
 func (m *LoggerWidget) Draw(c Canvas) {
 	m.doc.Draw(c)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (m *LoggerWidget) Size() (int, int) { return 0, 0 }

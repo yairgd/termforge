@@ -149,3 +149,6 @@ func TestSheetMouseRouting(t *testing.T) {
 		t.Fatalf("release: %d/%d/%d", len(bs[0].events), len(bs[1].events), len(bs[2].events))
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (b *block) Size() (int, int) { return 0, 0 }

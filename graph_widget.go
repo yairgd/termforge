@@ -174,3 +174,6 @@ func (w *GraphWidget) Draw(c Canvas) {
 func right(c Canvas, y int, style tcell.Style, text string) {
 	c.Print(max(c.W()-runeLen(text), 0), y, style, text)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *GraphWidget) Size() (int, int) { return 0, 0 }

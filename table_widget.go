@@ -545,3 +545,6 @@ func highlight(st tcell.Style, bg tcell.Color) tcell.Style {
 func (w *TableWidget) DrawStatusLine(c Canvas, active bool) {
 	w.BaseWidget.DrawStatusLine(c, active)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *TableWidget) Size() (int, int) { return 0, 0 }

@@ -22,7 +22,7 @@ type PopupLayout struct {
 // popup is the slot the stack keeps for each popup: the widget, where it was asked
 // to open, and the screen rect that gives. The widget owns its size (Size).
 type popup struct {
-	w    Sized
+	w    Widget
 	x, y int
 	rect Rect // screen coordinates
 }
@@ -31,7 +31,7 @@ var _ Layout = (*PopupLayout)(nil)
 
 // Push opens w in front with its top left at (x, y) in screen coordinates, moved to
 // stay on screen. The popup is as big as w says (Size), never resized to fit.
-func (p *PopupLayout) Push(w Sized, x, y int) {
+func (p *PopupLayout) Push(w Widget, x, y int) {
 	p.pops = append(p.pops, popup{w: w, x: x, y: y, rect: p.place(w, x, y)})
 }
 
@@ -98,9 +98,9 @@ func (p *PopupLayout) BuildLayout(c Canvas) {
 
 // place is w's rect with its corner at (x, y), moved inside the area. A popup larger
 // than the area is moved to its corner and cut by the canvas, not shrunk.
-func (p *PopupLayout) place(w Sized, x, y int) Rect {
-	pw, ph := w.Size()
+func (p *PopupLayout) place(w Widget, x, y int) Rect {
 	a := p.area
+	pw, ph := sizeOf(w, a.W(), a.H())
 	if a.W() == 0 || a.H() == 0 {
 		return NewRect(x, y, pw, ph) // no BuildLayout yet
 	}
@@ -214,3 +214,6 @@ func (p *PopupLayout) hit(x, y int) Widget {
 	}
 	return nil
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *PopupLayout) Size() (int, int) { return 0, 0 }

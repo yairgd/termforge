@@ -87,3 +87,6 @@ func (p *statusPane) HandleEvent(ev tcell.Event) {}
 func (p *statusPane) DrawStatusLine(c Canvas, active bool) {
 	PaintStatusBar(c, "STATUS", active)
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *statusPane) Size() (int, int) { return 0, 0 }

@@ -1122,3 +1122,6 @@ func (d *ScrollDocument) EnsureVisible(width, height int) {
 		d.Left = vis - width
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (d *ScrollDocument) Size() (int, int) { return 0, 0 }

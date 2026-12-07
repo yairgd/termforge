@@ -67,7 +67,7 @@ func TestWidgetListHitIsTopmost(t *testing.T) {
 	l.AddChild(a, 0, 0)
 	l.AddChild(b, 1, 0)
 	listAt(&l)
-	if l.Hit(3, 1) != Sized(b) || l.Hit(2, 1) != Sized(a) || l.Hit(2, 3) != nil {
+	if l.Hit(3, 1) != Widget(b) || l.Hit(2, 1) != Widget(a) || l.Hit(2, 3) != nil {
 		t.Fatal("Hit did not return the topmost child under the point")
 	}
 }
@@ -170,16 +170,16 @@ func TestWidgetListFocus(t *testing.T) {
 		t.Fatal("zero list has a focus")
 	}
 	l.FocusNext(1)
-	if l.Focused() != Sized(a) || !a.Selected {
+	if l.Focused() != Widget(a) || !a.Selected {
 		t.Fatal("first FocusNext should land on the first focusable child")
 	}
 	l.FocusNext(1)
 	l.FocusNext(1) // wraps past the end and over the text label
-	if l.Focused() != Sized(a) || b.Selected {
+	if l.Focused() != Widget(a) || b.Selected {
 		t.Fatal("FocusNext did not wrap and skip the text label")
 	}
 	l.FocusNext(-1)
-	if l.Focused() != Sized(b) || a.Selected {
+	if l.Focused() != Widget(b) || a.Selected {
 		t.Fatal("FocusNext(-1) did not wrap back")
 	}
 	l.SetFocusIndex(-1)

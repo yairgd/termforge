@@ -100,3 +100,6 @@ func (p *ScrollPane) HandleFocusKey(ev *tcell.EventKey) bool {
 	p.doc.HandleEvent(ev)
 	return true
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (p *ScrollPane) Size() (int, int) { return 0, 0 }

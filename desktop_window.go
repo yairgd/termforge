@@ -29,23 +29,12 @@ const (
 func (w *Window) draw(c Canvas, active bool) {
 	wc := c.WithRect(w.Rect)
 	wc.Fill(' ', tcell.StyleDefault) // opaque: hides what is underneath
-	style := frameInactive
-	if active {
-		style = frameActive
-	}
 	line := LineSingle
 	if active {
 		line = LineDouble
 	}
-	wc.DrawFrame(line, style)
-	for i, p := range w.parts.Children {
-		l := p.Widget.(*Label)
-		l.Style = style
-		if i == partTitle {
-			l.Style = style.Bold(true)
-			l.Text = " " + w.Title + " "
-		}
-	}
+	wc.DrawFrame(line, frameStyle(active))
+	w.styleParts(active)
 	w.parts.DrawChildren(wc)
 	if w.Content == nil || wc.W() < 3 || wc.H() < 3 {
 		return
@@ -59,6 +48,26 @@ func (w *Window) draw(c Canvas, active bool) {
 		l.BuildLayout(body)
 	}
 	w.Content.Draw(body)
+}
+
+// styleParts gives the chrome the frame's colour, and the title its text.
+func (w *Window) styleParts(active bool) {
+	style := frameStyle(active)
+	for i, p := range w.parts.Children {
+		l := p.Widget.(*Label)
+		l.Style = style
+		if i == partTitle {
+			l.Style = style.Bold(true)
+			l.Text = " " + w.Title + " "
+		}
+	}
+}
+
+func frameStyle(active bool) tcell.Style {
+	if active {
+		return frameActive
+	}
+	return frameInactive
 }
 
 // resize sets the window's size, no smaller than the minimum.

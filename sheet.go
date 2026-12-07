@@ -252,3 +252,6 @@ func (s *Sheet) SetFocused(focused bool) {
 		}
 	}
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (s *Sheet) Size() (int, int) { return 0, 0 }

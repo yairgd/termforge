@@ -27,6 +27,9 @@ func NewBaseWidget(ctx platform.AppContext) BaseWidget {
 	}
 }
 
+// Size is no preference: a pane takes the room its layout gives it.
+func (b *BaseWidget) Size() (int, int) { return 0, 0 }
+
 // SetFocused is called by TileLayout before Draw.
 func (b *BaseWidget) SetFocused(focused bool) {
 	b.focused = focused

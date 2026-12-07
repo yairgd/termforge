@@ -15,13 +15,14 @@ One mechanism for a widget's children, and one frame function. Breaking changes 
 
 ### Breaking
 
-- `PopupLayout.Push(w, rect)` is now `Push(w Sized, x, y)`: a popup says how big it is (`Size() (w, h int)`), the caller only says where. A popup larger than the screen is moved to the corner and cut, not shrunk.
+- `Widget` has a new method, `Size() (w, h int)`: the shape a widget wants when a parent places it by x,y (a `Label` is its text wide and one row high). `0, 0` means no preference; embedding `BaseWidget` gives that for free, any other widget adds `func (w *T) Size() (int, int) { return 0, 0 }`.
+- `PopupLayout.Push(w, rect)` is now `Push(w Widget, x, y)`: a popup says how big it is through `Widget.Size()` (0, 0 means the whole area), the caller only says where. A popup larger than the screen is moved to the corner and cut, not shrunk.
 - `Canvas.DrawBox`, `BoxRunes`, `BoxSingle` and `BoxDouble` are removed; use `Canvas.DrawFrame(line, style)` (`LineSingle`, `LineBold`, `LineDouble`), which joins lines drawn into the frame, such as menu separators.
 - `Label.Rect()` is removed; the list that holds the label owns its hit rect.
 
 ### Added
 
-- `WidgetList`: children placed by `AddChild(widget, x, y)`; a child sizes itself (`Sized`, `Label.Size()`). Negative x or y counts from the right or bottom edge. It also routes presses and drags to the child under the pointer and moves focus between children (`FocusNext`).
+- `WidgetList`: children placed by `AddChild(widget, x, y)`; a child sizes itself (`Widget.Size()`, e.g. a `Label` is its text wide and one row high). Negative x or y counts from the right or bottom edge. It also routes presses and drags to the child under the pointer and moves focus between children (`FocusNext`).
 - Window chrome (`[x]`, title, `◢`), tab bar labels, the confirm box and menu rows are all children in such a list.
 - Double-line frames for the active desktop window, and double tile separators inside it.
 

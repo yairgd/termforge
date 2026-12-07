@@ -89,3 +89,6 @@ func (w *HistogramWidget) Draw(c Canvas) {
 	c.Print(0, ch-1, dim, g.label(0))
 	right(c, ch-1, dim, g.label(n-1))
 }
+
+// Size: no preference, the pane takes what its layout gives it.
+func (w *HistogramWidget) Size() (int, int) { return 0, 0 }
