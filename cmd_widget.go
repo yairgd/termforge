@@ -3,6 +3,7 @@ package termforge
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	tcell "github.com/gdamore/tcell/v2"
 	"github.com/yairgd/termforge/commands"
@@ -40,7 +41,7 @@ type CmdWidget struct {
 }
 
 func NewCmdWidget(reg *commands.CommandRegistry) *CmdWidget {
-	return &CmdWidget{
+	c := &CmdWidget{
 		BaseWidget:    BaseWidget{cursor: NewNativeCursor()},
 		history:       NewMemoryHistory(),
 		searchHistory: NewMemoryHistory(),
@@ -48,6 +49,28 @@ func NewCmdWidget(reg *commands.CommandRegistry) *CmdWidget {
 		active:        false,
 		kind:          CmdKindCommand,
 	}
+	c.bindKeys()
+	return c
+}
+
+// bindKeys registers the default chords; a later BindKey on the same chord wins.
+func (c *CmdWidget) bindKeys() {
+	bind := func(name string, fn func(), keys ...string) {
+		c.BindKeyFunc(name, func(...any) { fn() }, keys...)
+	}
+	bind("exit", c.exitMode, "<Esc>", "<C-u>")
+	bind("complete", c.complete, "<Tab>")
+	bind("submit", c.submit, "<Enter>")
+	bind("hist-prev", c.historyPrev, "<Up>")
+	bind("hist-next", c.historyNext, "<Down>")
+	bind("cursor-left", c.moveLeft, "<Left>")
+	bind("cursor-right", c.moveRight, "<Right>")
+	bind("cursor-home", c.moveHome, "<C-a>")
+	bind("cursor-end", c.moveEnd, "<C-e>")
+	bind("backspace", c.backspace, "<Backspace>")
+	bind("paste", c.pasteAtCursor, "<C-v>")
+	bind("copy", c.copyEditable, "<C-c>")
+	bind("cut", c.cutEditable, "<C-x>")
 }
 
 // CommandHistoryItems returns ':' cmdline history (oldest first).
@@ -303,160 +326,17 @@ func (c *CmdWidget) HandleEvent(ev tcell.Event) {
 		if !c.active {
 			return
 		}
-		if isPasteKey(e) {
-			c.pasteAtCursor()
+		// Ctrl+Shift+letter arrives as a rune; fold it onto the plain C-x chord.
+		if e.Key() == tcell.KeyRune && e.Modifiers()&tcell.ModCtrl != 0 {
+			e = tcell.NewEventKey(tcell.KeyRune, unicode.ToLower(e.Rune()), tcell.ModCtrl)
+		}
+		// Chords are listed in bindKeys.
+		if c.HandleBoundKey(e) {
 			return
 		}
-		if isCopyCutKey(e) {
-			// No mark selection on cmdline: copy/cut the editable text after prefix.
-			c.copyEditable()
-			if e.Key() == tcell.KeyCtrlX || (e.Modifiers()&tcell.ModCtrl != 0 && (e.Rune() == 'x' || e.Rune() == 'X')) {
-				c.clearEditable()
-			}
-			return
-		}
-		if c.handleEditKey(e) {
-			return
-		}
-
-		switch e.Key() {
-
-		case tcell.KeyEscape:
-			c.exitMode()
-			return
-
-		case tcell.KeyTAB:
-			if c.kind != CmdKindCommand {
-				return
-			}
-			c.syncParser()
-			names := c.parser.SuggestionNames()
-			token := c.parser.CurrentToken()
-			restArgs := c.parser.CurrentIsRestArgs()
-
-			c.postCompletion(CompletionMsg{
-				Input: c.text,
-				Token: token,
-				Names: names,
-			})
-
-			if len(names) != 1 {
-				return
-			}
-
-			c.replaceToken(names[0])
-			if restArgs {
-				return
-			}
-			// Unique tree match: add a trailing space when the command takes more input.
-			suggestions := c.parser.Suggestions()
-			if len(suggestions) == 1 {
-				node := suggestions[0]
-				children, _ := node.Complete("")
-				if len(children) > 0 || node.RestArgs {
-					c.text += " "
-					c.cursor = len([]rune(c.text))
-					// :b / :e / :layout — after accepting the command, immediately
-					// show rest-arg candidates (buffers, files, layouts) so Tab
-					// does not look like GDB -complete on an empty token.
-					if node.RestArgs && node.CompleteArgs != nil {
-						c.syncParser()
-						rest := c.parser.SuggestionNames()
-						c.postCompletion(CompletionMsg{
-							Input: c.text,
-							Token: c.parser.CurrentToken(),
-							Names: rest,
-						})
-					}
-				}
-			}
-			return
-
-		case tcell.KeyEnter:
-			c.hist().Add(c.text)
-			c.hist().ResetNavigation()
-			if c.kind == CmdKindSearch {
-				pat := c.Pattern()
-				if c.postInterrupt != nil {
-					c.postInterrupt(SearchSubmittedMsg{Pattern: pat})
-				} else if c.onSearchSubmit != nil {
-					c.onSearchSubmit(pat)
-				}
-			} else {
-				c.submitCommand()
-			}
-
-			c.active = false
-			c.text = ""
-			c.cursor = 0
-
-			return
-
-		case tcell.KeyUp:
-			pfx := string(c.prefix())
-			c.text = c.hist().Prev()
-			if c.text != "" && !strings.HasPrefix(c.text, pfx) {
-				c.text = pfx + c.text
-			}
-			c.cursor = len([]rune(c.text))
-			c.notifyChange()
-			return
-
-		case tcell.KeyDown:
-			pfx := string(c.prefix())
-			c.text = c.hist().Next()
-			if c.text != "" && !strings.HasPrefix(c.text, pfx) {
-				c.text = pfx + c.text
-			}
-			c.cursor = len([]rune(c.text))
-			c.notifyChange()
-			return
-
-		case tcell.KeyLeft:
-			if c.cursor > 1 { // keep cursor after prefix
-				c.cursor--
-			}
-			return
-
-		case tcell.KeyRight:
-			if c.cursor < len([]rune(c.text)) {
-				c.cursor++
-			}
-			return
-
-		case tcell.KeyBackspace, tcell.KeyBackspace2:
-			r := []rune(c.text)
-			pfx := c.prefix()
-
-			// deleting prefix exits cmdline mode
-			if len(r) == 1 && r[0] == pfx {
-				c.exitMode()
-				return
-			}
-
-			if c.cursor > 1 {
-				r = append(r[:c.cursor-1], r[c.cursor:]...)
-				c.cursor--
-				c.text = string(r)
-				c.notifyChange()
-			}
-
-			return
-
-		default:
-			ch := e.Rune()
-			if ch == 0 {
-				return
-			}
-
-			r := []rune(c.text)
-			r = append(r, 0)
-			copy(r[c.cursor+1:], r[c.cursor:])
-			r[c.cursor] = ch
-			c.text = string(r)
-			c.cursor++
-			c.notifyChange()
-			return
+		// Typing is not bound: any other key with a rune is inserted.
+		if ch := e.Rune(); ch != 0 {
+			c.insertRune(ch)
 		}
 	case *tcell.EventClipboard:
 		if !c.active {
@@ -499,47 +379,136 @@ func (c *CmdWidget) exitMode() {
 	c.cursor = 0
 }
 
-// handleEditKey handles readline-style editing chords on ':' and '/' cmdlines.
-func (c *CmdWidget) handleEditKey(e *tcell.EventKey) bool {
-	switch e.Key() {
-	case tcell.KeyCtrlA:
-		c.cursor = 1
-		return true
-	case tcell.KeyCtrlE:
-		c.cursor = len([]rune(c.text))
-		return true
-	case tcell.KeyCtrlU:
+func (c *CmdWidget) complete() {
+	if c.kind != CmdKindCommand {
+		return
+	}
+	c.syncParser()
+	names := c.parser.SuggestionNames()
+	token := c.parser.CurrentToken()
+	restArgs := c.parser.CurrentIsRestArgs()
+
+	c.postCompletion(CompletionMsg{
+		Input: c.text,
+		Token: token,
+		Names: names,
+	})
+
+	if len(names) != 1 {
+		return
+	}
+
+	c.replaceToken(names[0])
+	if restArgs {
+		return
+	}
+	// Unique tree match: add a trailing space when the command takes more input.
+	suggestions := c.parser.Suggestions()
+	if len(suggestions) != 1 {
+		return
+	}
+	node := suggestions[0]
+	children, _ := node.Complete("")
+	if len(children) == 0 && !node.RestArgs {
+		return
+	}
+	c.text += " "
+	c.cursor = len([]rune(c.text))
+	// :b / :e / :layout — after accepting the command, immediately
+	// show rest-arg candidates (buffers, files, layouts) so Tab
+	// does not look like GDB -complete on an empty token.
+	if node.RestArgs && node.CompleteArgs != nil {
+		c.syncParser()
+		rest := c.parser.SuggestionNames()
+		c.postCompletion(CompletionMsg{
+			Input: c.text,
+			Token: c.parser.CurrentToken(),
+			Names: rest,
+		})
+	}
+}
+
+func (c *CmdWidget) submit() {
+	c.hist().Add(c.text)
+	c.hist().ResetNavigation()
+	if c.kind == CmdKindSearch {
+		pat := c.Pattern()
+		if c.postInterrupt != nil {
+			c.postInterrupt(SearchSubmittedMsg{Pattern: pat})
+		} else if c.onSearchSubmit != nil {
+			c.onSearchSubmit(pat)
+		}
+	} else {
+		c.submitCommand()
+	}
+
+	c.active = false
+	c.text = ""
+	c.cursor = 0
+}
+
+func (c *CmdWidget) historyPrev() { c.recall(c.hist().Prev()) }
+
+func (c *CmdWidget) historyNext() { c.recall(c.hist().Next()) }
+
+// recall replaces the line with a history entry, restoring the prefix.
+func (c *CmdWidget) recall(line string) {
+	pfx := string(c.prefix())
+	if line != "" && !strings.HasPrefix(line, pfx) {
+		line = pfx + line
+	}
+	c.text = line
+	c.cursor = len([]rune(c.text))
+	c.notifyChange()
+}
+
+func (c *CmdWidget) moveLeft() {
+	if c.cursor > 1 { // keep cursor after prefix
+		c.cursor--
+	}
+}
+
+func (c *CmdWidget) moveRight() {
+	if c.cursor < len([]rune(c.text)) {
+		c.cursor++
+	}
+}
+
+func (c *CmdWidget) moveHome() { c.cursor = 1 }
+
+func (c *CmdWidget) moveEnd() { c.cursor = len([]rune(c.text)) }
+
+func (c *CmdWidget) backspace() {
+	r := []rune(c.text)
+
+	// deleting prefix exits cmdline mode
+	if len(r) == 1 && r[0] == c.prefix() {
 		c.exitMode()
-		return true
+		return
 	}
-	if e.Key() == tcell.KeyRune {
-		r := e.Rune()
-		if e.Modifiers()&tcell.ModCtrl != 0 {
-			switch r {
-			case 'a', 'A':
-				c.cursor = 1
-				return true
-			case 'e', 'E':
-				c.cursor = len([]rune(c.text))
-				return true
-			case 'u', 'U':
-				c.exitMode()
-				return true
-			}
-		}
-		switch r {
-		case 0x01: // Ctrl-A
-			c.cursor = 1
-			return true
-		case 0x05: // Ctrl-E
-			c.cursor = len([]rune(c.text))
-			return true
-		case 0x15: // Ctrl-U
-			c.exitMode()
-			return true
-		}
+
+	if c.cursor > 1 {
+		r = append(r[:c.cursor-1], r[c.cursor:]...)
+		c.cursor--
+		c.text = string(r)
+		c.notifyChange()
 	}
-	return false
+}
+
+func (c *CmdWidget) insertRune(ch rune) {
+	r := []rune(c.text)
+	r = append(r, 0)
+	copy(r[c.cursor+1:], r[c.cursor:])
+	r[c.cursor] = ch
+	c.text = string(r)
+	c.cursor++
+	c.notifyChange()
+}
+
+// No mark selection on cmdline: cut takes the whole editable text after prefix.
+func (c *CmdWidget) cutEditable() {
+	c.copyEditable()
+	c.clearEditable()
 }
 
 func (c *CmdWidget) pasteAtCursor() {

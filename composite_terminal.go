@@ -285,10 +285,6 @@ func (c *CompositeTerminal) HandleKey(ev *tcell.EventKey) bool {
 	if ev.Key() == tcell.KeyRune {
 		return c.ctl.SendInput([]byte(string(ev.Rune()))) == nil
 	}
-	// Linux often emits KeyBackspace distinct from KeyBackspace2.
-	if ev.Key() == tcell.KeyBackspace {
-		return c.ctl.SendInput([]byte("\x7f")) == nil
-	}
 	return false
 }
 

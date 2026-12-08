@@ -52,7 +52,7 @@ var keyMap = map[string]tcell.Key{
 	"Tab":       tcell.KeyTab,
 	"Enter":     tcell.KeyEnter,
 	"Esc":       tcell.KeyEscape,
-	"Backspace": tcell.KeyBackspace2,
+	"Backspace": tcell.KeyBackspace, // tcell reports DEL as this too
 	"Delete":    tcell.KeyDelete,
 	"Insert":    tcell.KeyInsert,
 
@@ -108,12 +108,12 @@ var keyToStringMap = map[tcell.Key]string{
 	tcell.KeyPgUp:  "PgUp",
 	tcell.KeyPgDn:  "PgDn",
 
-	tcell.KeyTab:        "Tab",
-	tcell.KeyEnter:      "Enter",
-	tcell.KeyEscape:     "Esc",
-	tcell.KeyBackspace2: "Backspace",
-	tcell.KeyDelete:     "Delete",
-	tcell.KeyInsert:     "Insert",
+	tcell.KeyTab:       "Tab",
+	tcell.KeyEnter:     "Enter",
+	tcell.KeyEscape:    "Esc",
+	tcell.KeyBackspace: "Backspace",
+	tcell.KeyDelete:    "Delete",
+	tcell.KeyInsert:    "Insert",
 
 	tcell.KeyF1:  "F1",
 	tcell.KeyF2:  "F2",
