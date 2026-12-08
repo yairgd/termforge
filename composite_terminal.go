@@ -273,6 +273,8 @@ func (c *CompositeTerminal) HandleKey(ev *tcell.EventKey) bool {
 	if !ok {
 		return false
 	}
+	// Feed the key to the trie: a finished chord runs its callback,
+	// an unfinished one is held until the next key.
 	if c.keys != nil {
 		completed, handled := c.keys.HandleKey(key)
 		if handled {

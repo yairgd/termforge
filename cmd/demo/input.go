@@ -186,6 +186,8 @@ func (a *DemoApp) tryKeyBindings(reg *commands.KeyBindingRegistry, ev *tcell.Eve
 		reg.ResetPartial()
 		return false
 	}
+	// Feed the key to the trie: a finished chord runs its callback,
+	// an unfinished one is held until the next key.
 	completed, handled := reg.HandleKey(key)
 	if !handled {
 		return false

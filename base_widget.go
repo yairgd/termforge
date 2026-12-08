@@ -91,6 +91,8 @@ func (b *BaseWidget) HandleBoundKey(ev *tcell.EventKey) bool {
 		b.keys.ResetPartial()
 		return false
 	}
+	// Feed the key to the trie: a finished chord runs its callback,
+	// an unfinished one is held until the next key.
 	completed, handled := b.keys.HandleKey(key)
 	if !handled {
 		return false
