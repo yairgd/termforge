@@ -139,7 +139,7 @@ c.DrawVerticalLocal(leftW, 0, c.H(), false)
 c.DrawHorizontalLocal(topH, 0, c.W(), false)
 ```
 
-These call into `Grid.DrawVertical` / `DrawHorizontal`, setting edge flags on the separator line. During the draw phase, `TileLayout.redrawGrid` repeats these calls after widget content is drawn so separators recover from overwrites. Border cells reset `Rune = 0` and `Style = tcell.StyleDefault` before edge flags are applied.
+These call into `Grid.DrawVertical` / `DrawHorizontal`, setting edge flags on the separator line. `TileLayout.buildLayout` makes these calls every frame, before widgets draw; widgets are clipped to their own rect, so nothing repaints them afterwards. Border cells reset `Rune = 0` and `Style = tcell.StyleDefault` before edge flags are applied.
 
 ```mermaid
 flowchart TB
@@ -269,14 +269,13 @@ Implementation: `utf.go`, `cell.go`.
 
 ## Per-pane status line
 
-The focused workspace pane paints a one-row status band below its content area. This happens in the `TileLayout.Draw` phase **after** widgets draw and split borders are restored:
+The focused workspace pane paints a one-row status band below its content area. This happens in the `TileLayout.Draw` phase **after** widgets draw:
 
 | Step | Function | Purpose |
 |------|----------|---------|
 | 1 | `drawWidgets` | Pane content on rows `0..H-1` |
-| 2 | `clearStatusRows` | `ClearStatusLine` — reset status row to `tcell.StyleDefault` |
-| 3 | `redrawGrid` | Re-apply `DrawVertical` / `DrawHorizontal` with default style |
-| 4 | `drawStatusLines` | `PaintStatusBar` on focused leaf only |
+| 2 | `clearStatusRows` | `ClearStatusLine` — reset status row to `tcell.StyleDefault`, skipping separator cells (the row doubles as the split separator) |
+| 3 | `drawStatusLines` | `PaintStatusBar` on focused leaf only |
 
 `PaintStatusBar` fills the pane width on row `c.H()` and writes `▎ {name}`. Widgets should not draw on the status row inside `Draw` — use `PaneName` on `BaseWidget` or override `DrawStatusLine`.
 

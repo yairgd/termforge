@@ -259,9 +259,8 @@ flowchart TB
     subgraph DrawPhase["Draw (TileLayout)"]
         Leaf["Leaf: Widget.Draw(canvas)"]
         Clear["ClearStatusLine on each leaf"]
-        Restore["redrawGrid: restore separators"]
         Status["DrawStatusLine on focused leaf"]
-        Assign --> Leaf --> Clear --> Restore --> Status
+        Assign --> Leaf --> Clear --> Status
     end
 ```
 

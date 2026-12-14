@@ -671,9 +671,8 @@ Each leaf pane in the split tree has a one-row **status band** at local `y = c.H
 **Draw order** (after `BuildLayout`):
 
 1. Widget content (`Draw`)
-2. Clear all pane status rows (`ClearStatusLine`)
-3. Redraw split separators (`redrawGrid`) — restores border glyphs and default style
-4. Paint status on **every** leaf (`DrawStatusLine`) — focused bar vs inactive name overlay (no dash fill)
+2. Clear all pane status rows (`ClearStatusLine`) — keeps separator cells, since the row doubles as the split separator
+3. Paint status on **every** leaf (`DrawStatusLine`) — focused bar vs inactive name overlay (no dash fill)
 
 Panes set a display name via `BaseWidget.PaneName` (e.g. `"Code"`, `"Log"`) or override `DrawStatusLine`. Chrome that never occupies a pane (`TabWidget`, overlays) implements no status method at all — it is a plain `Widget`, not a `NodeWidget`. The pinned cmdline leaf is a `NodeWidget` via `BaseWidget`, but leaves `PaneName` empty, so its status paint is a no-op. Prefer `StatusLabel()` when the copyable text differs from `PaneName` (Code uses the full source path).
 
@@ -684,7 +683,7 @@ Panes set a display name via `BaseWidget.PaneName` (e.g. `"Code"`, `"Log"`) or o
 | Double-click on the **name text** | Copy the full status label (path for Code); brief white highlight |
 | Click or drag anywhere on the status row | Unchanged: split resize / focus — same as before status-copy |
 
-Implementation: `status_line.go`, `status_sel.go`, `base_widget.go`, `tile_layout.go` (`drawWidgets`, `clearStatusRows`, `redrawGrid`, `drawStatusLines`).
+Implementation: `status_line.go`, `status_sel.go`, `base_widget.go`, `tile_layout.go` (`drawWidgets`, `clearStatusRows`, `drawStatusLines`).
 
 ---
 

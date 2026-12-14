@@ -52,7 +52,7 @@ func TestPinBottomGeometry(t *testing.T) {
 }
 
 // The point of pinning: the line above the cmdline is the split's own
-// separator, painted by redrawGrid, not a border some layout draws by hand.
+// separator, painted by buildLayout, not a border some layout draws by hand.
 func TestPinnedSeparatorIsDrawn(t *testing.T) {
 	tree, _ := pinnedTree()
 	g := NewGrid(80, 24)

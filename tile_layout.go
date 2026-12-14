@@ -791,43 +791,12 @@ func (l *TileLayout) Draw(c Canvas) {
 			ClearStatusLine(l.leafCanvas(n).WithStatusRow())
 		}
 	})
-	l.redrawGrid(l.root, c)
-
 	WalkLeaves(l.root, func(n *Node) {
 		if visible(n) {
 			n.Widget.DrawStatusLine(l.leafCanvas(n).WithStatusRow(), l.insertActive)
 		}
 	})
 	l.paintStatusSelection()
-}
-
-func (l *TileLayout) redrawGrid(node *Node, c Canvas) {
-	if node == nil || node.Type == NodeLeaf {
-		return
-	}
-	// buildLayout records geometry only for splits that fit; one that collapsed
-	// has no separator to paint and handed the whole region to a single child.
-	if _, ok := l.geom[node]; !ok {
-		l.redrawGrid(l.collapseChild(node), c)
-		return
-	}
-
-	switch node.Dir {
-	case Vertical:
-		leftW, _, r1, r2 := verticalSplitRects(node, c)
-		// Extend ±1 so this bar meets parent horizontal separators
-		// (otherwise it stops on the pane edge and never shares a cell).
-		c.DrawVerticalLocal(leftW, -1, c.H()+1, l.sepLine, tcell.StyleDefault)
-		l.redrawGrid(node.First, c.WithRect(r1))
-		l.redrawGrid(node.Second, c.WithRect(r2))
-
-	case Horizontal:
-		topH, _, r1, r2 := horizontalSplitRects(node, c)
-		// Extend ±1 so this bar meets parent vertical separators.
-		c.DrawHorizontalLocal(topH, -1, c.W()+1, l.sepLine, tcell.StyleDefault)
-		l.redrawGrid(node.First, c.WithRect(r1))
-		l.redrawGrid(node.Second, c.WithRect(r2))
-	}
 }
 
 func verticalSplitRects(node *Node, c Canvas) (leftW, rightW int, r1, r2 Rect) {
