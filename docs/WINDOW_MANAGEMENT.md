@@ -391,7 +391,7 @@ interface *is* that role, and each arrangement is one kind of window manager.
 | a window | a child `Widget` plus the rect the layout gave it |
 | a window's surface | the child's own canvas, cut with `c.WithRect(rect)`; it cannot paint outside it |
 | window manager | the `Layout`: `BuildLayout`, `Draw` and `HandleEvent` |
-| placing and sizing windows | `BuildLayout(c)`: computes or clamps one rect per child and stores it; paints nothing |
+| placing and sizing windows | `BuildLayout(c)`: computes or clamps one rect per child and stores it; paints no content (a `TileLayout` also writes its separators into the grid) |
 | compositing, stacking order | the loop in `Draw(c)`: children are painted in order, so paint order is z-order |
 | a client painting its window | the child's own `Draw(canvas)` |
 | focus, hit-testing, drag | `HandleEvent(ev)`: keys go to the focused window, the mouse to the window under the pointer |

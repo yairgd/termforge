@@ -237,14 +237,62 @@ Implementation: `node.go`, `tile_layout.go`.
 
 ## Layout engine
 
-Layout runs in two phases each frame:
+Layout runs in two phases each frame, and the split between them is the core of how termforge
+(like most GUI and TUI toolkits) works:
 
-1. **`BuildLayout`** — walk the tree, divide `Rect`s, draw split borders into the `Grid`, assign child `Canvas` values.
-2. **`Draw`** — four sub-phases on the workspace tree:
-   - **Draw widgets** — each leaf calls `Widget.Draw(canvas)` for rows `0..H-1`.
-   - **Clear status rows** — `ClearStatusLine` on every leaf (`tcell.StyleDefault`).
-   - **Redraw grid** — re-run `DrawVerticalLocal` / `DrawHorizontalLocal` for all splits (restores border cells and default style after widget overwrites).
-   - **Draw status lines** — every leaf calls `DrawStatusLine`; focused uses bar style, inactive overlays the name at column 4 on the grid.
+1. **`BuildLayout(c)`: decide where.** Given the area it was assigned, the layout works out one
+   rectangle per child and stores it. For a `TileLayout` it walks the split tree, divides the
+   `Rect` at each split, writes the separator lines into the `Grid`, and records a `Canvas` for
+   every leaf. It never calls a child's `Draw`.
+2. **`Draw(c)`: paint what.** Each child's `Draw` receives the canvas stored in step 1 and paints
+   its own content into it. A widget never asks where it is on screen or how big the window is.
+   - **Draw widgets**: each leaf calls `Widget.Draw(canvas)` for rows `0..H-1`.
+   - **Clear status rows**: `ClearStatusLine` on every leaf. The status row is also the
+     separator row, so separator cells are left alone.
+   - **Draw status lines**: every leaf calls `DrawStatusLine`; focused uses bar style, inactive
+     overlays the name at column 4 on the grid.
+
+### Why placement and painting are separate
+
+A widget draws in **local coordinates**: `c.SetContent(0, 0, ...)` is the top-left cell of *its*
+rectangle, wherever that is on screen, and `c.W()` / `c.H()` are its own size. The canvas adds
+the offset and clips anything outside the rect. So:
+
+- **A widget is reusable.** The same `CodeWidget` can fill the whole screen, half of it, or sit
+  in a nested split, with no code change. Only the rect it is handed differs.
+- **A widget cannot damage its neighbours.** It can only paint inside its canvas, so a bug or an
+  over-long line stays in its own pane. This is also why separators survive without being
+  redrawn after the widgets.
+- **Placement is a pure function.** The rects depend only on the split ratios and the assigned
+  canvas, never on what was painted. On a resize the layout recomputes them from the ratios, so
+  shrinking and growing the terminal restores the original arrangement.
+- **Geometry is available between frames.** The rects are stored, so mouse hit-testing
+  ("which pane is under the pointer?", "is this on a separator?") works without drawing. That is
+  why `App.UpdateCanvas` runs `BuildLayout` on every resize, before the next paint.
+- **One owner per concern.** The layout owns geometry and separators; the widget owns content.
+  Policy such as "this pane is too small, collapse the split" lives in the layout, so no widget
+  needs to know about it.
+
+This is the same model most GUI and TUI toolkits use: a parent assigns each child a rectangle,
+and the child paints only inside it. Android calls the phases `layout()` and `onDraw()`, Qt
+`setGeometry()` and `paintEvent()`, ratatui `Layout::split` and widget `render`. termforge is
+closest to ratatui. It has no measure pass in which a child asks for a size (`Size()` is mostly
+"no preference"), because panes are tiled by ratio, like tmux or vim windows, and it repaints the
+whole `Grid` each frame instead of tracking dirty regions.
+
+Frame order is fixed, so a layout can rely on it: `BuildLayout` with the assigned canvas, then
+`Draw`. Nested layouts follow the same rule: a leaf that is itself a `Layout` gets its canvas
+from the parent's `BuildLayout` and runs its own two phases inside it.
+
+```text
+ BuildLayout(c)                          Draw(c)
+ ┌──────────────────────────┐            ┌──────────────────────────┐
+ │ split the rect, store    │            │ for each leaf:           │
+ │ one Canvas per leaf,     │  ───────►  │   leaf.Draw(its canvas)  │
+ │ draw separators          │            │ status rows              │
+ └──────────────────────────┘            └──────────────────────────┘
+   "where does each pane go"               "what does each pane show"
+```
 
 ```mermaid
 flowchart TB
