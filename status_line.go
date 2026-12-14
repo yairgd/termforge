@@ -117,17 +117,17 @@ func PaintInactiveStatusBarSel(c Canvas, name string, selStart, selEnd int) {
 	}
 }
 
-// ClearStatusLine resets the status row within this widget's columns. The row
-// is also the split separator, so border cells are kept (no grid redraw needed).
+// ClearStatusLine blanks the status row within this widget's columns. That row
+// is also the split separator, so border cells are left alone.
 func ClearStatusLine(c Canvas) {
 	if c.W() <= 0 || c.H() <= 0 {
 		return
 	}
 	row := StatusLineRow(c)
 	for x := 0; x < c.W(); x++ {
-		if c.grid.isBorderCell(c.ScreenX(x), c.ScreenY(row)) {
-			continue
+		isSeparator := c.grid.isBorderCell(c.ScreenX(x), c.ScreenY(row))
+		if !isSeparator {
+			c.SetContent(x, row, ' ', tcell.StyleDefault)
 		}
-		c.SetContent(x, row, ' ', tcell.StyleDefault)
 	}
 }
